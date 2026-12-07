@@ -10,6 +10,12 @@ export async function updateSession(request: NextRequest) {
   // If the env vars are not set, skip proxy check. You can remove this
   // once you setup the project.
   if (!hasEnvVars) {
+    const demo = request.nextUrl.searchParams.get("demo");
+    if (demo === "0") {
+      supabaseResponse.cookies.set("drop_demo", "0", { path: "/", sameSite: "lax" });
+    } else if (demo === "1") {
+      supabaseResponse.cookies.delete("drop_demo");
+    }
     return supabaseResponse;
   }
 
@@ -47,16 +53,22 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
-  if (
-    request.nextUrl.pathname !== "/" &&
-    !user &&
-    !request.nextUrl.pathname.startsWith("/login") &&
-    !request.nextUrl.pathname.startsWith("/auth")
-  ) {
-    // no user, potentially respond by redirecting the user to the login page
+  const demo = request.nextUrl.searchParams.get("demo");
+  if (demo === "0") {
+    supabaseResponse.cookies.set("drop_demo", "0", { path: "/", sameSite: "lax" });
+  } else if (demo === "1") {
+    supabaseResponse.cookies.delete("drop_demo");
+  }
+
+  const path = request.nextUrl.pathname;
+  if (path.startsWith("/admin") && !path.startsWith("/admin/login") && !user) {
     const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
-    return NextResponse.redirect(url);
+    url.pathname = "/admin/login";
+    const redirectResponse = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((cookie) => {
+      redirectResponse.cookies.set(cookie);
+    });
+    return redirectResponse;
   }
 
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
