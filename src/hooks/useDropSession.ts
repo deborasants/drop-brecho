@@ -13,7 +13,11 @@ import type { DropSession, Participant } from '../lib/types'
 import { useNow } from './useNow'
 
 function isDemoMode(): boolean {
-  return import.meta.env.DEV || new URLSearchParams(window.location.search).has('demo')
+  const params = new URLSearchParams(window.location.search)
+  // Demo ligada por padrão nesta versão de visualização do fluxo.
+  // Use ?demo=0 para esconder a barra e o atalho de entrada.
+  if (params.get('demo') === '0') return false
+  return true
 }
 
 export function useDropSession() {
