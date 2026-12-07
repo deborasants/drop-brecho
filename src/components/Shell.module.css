@@ -1,0 +1,60 @@
+.shell {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 1.5rem 1.5rem 2rem;
+  width: min(100%, 42rem);
+  margin: 0 auto;
+}
+
+.wide {
+  width: min(100%, 72rem);
+  padding: 1.25rem 1.75rem 1.75rem;
+}
+
+.compact {
+  padding-bottom: 1rem;
+}
+
+.brand {
+  text-align: center;
+  padding-top: 0.35rem;
+}
+
+.logo {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.tagline {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 1.5rem 0;
+}
+
+.mainTop {
+  justify-content: flex-start;
+  padding-top: 0.75rem;
+}
+
+.footer {
+  padding-top: 0.75rem;
+}
+
+@media (min-width: 900px) {
+  .shell:not(.wide) {
+    width: min(100%, 28rem);
+  }
+}
