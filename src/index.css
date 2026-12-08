@@ -1,0 +1,69 @@
+:root {
+  --bg: #f3ebe3;
+  --bg-soft: #efe4d8;
+  --paper: #fffaf4;
+  --ink: #2a211c;
+  --ink-soft: #4a3d36;
+  --muted: #7a6b60;
+  --line: #e2d4c6;
+  --accent: #c45c3e;
+  --accent-strong: #a8482f;
+  --accent-deep: #8f3d28;
+  --danger: #9b3d3d;
+  --live: #c45c3e;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Outfit', system-ui, sans-serif;
+  --shadow: 0 18px 40px rgba(42, 33, 28, 0.08);
+  --radius: 1.25rem;
+  color: var(--ink);
+  background:
+    radial-gradient(900px 420px at 15% -5%, #fff8f0 0%, transparent 55%),
+    radial-gradient(700px 380px at 90% 10%, #f0e0d4 0%, transparent 50%),
+    var(--bg);
+  font-family: var(--font-body);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  min-height: 100dvh;
+}
+
+button,
+input,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-root {
+  min-height: 100dvh;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.app-root > section,
+.app-root > div:not(:first-child) {
+  animation: fade-in 380ms ease both;
+}
