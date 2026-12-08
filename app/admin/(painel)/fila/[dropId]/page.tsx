@@ -30,7 +30,19 @@ export default async function FilaDropPage({
   if (!Number.isFinite(dropId) || dropId <= 0) notFound();
 
   const drop = await getDropById(dropId);
-  if (!drop) notFound();
+  if (!drop) {
+    return (
+      <div className="space-y-4">
+        <Link href="/admin/fila" className="text-sm text-[#5c534c] underline underline-offset-4">
+          ← Todos os drops
+        </Link>
+        <AdminPageHeader
+          title="Drop não encontrado"
+          description="Esse drop não existe neste banco ou a consulta falhou. Volte à lista e abra outro."
+        />
+      </div>
+    );
+  }
 
   const pieceIds = drop.pieces.map((piece) => piece.id);
   const supabase = createServiceClient();

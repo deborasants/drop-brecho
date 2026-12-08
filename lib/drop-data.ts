@@ -222,30 +222,60 @@ export async function getDropById(
   myId: number | null = null,
 ): Promise<ActiveDrop | null> {
   const supabase = createServiceClient();
-  const { data, error } = await supabase.from("drops").select(DROP_SELECT).eq("id", dropId).maybeSingle();
+  let { data, error } = await supabase.from("drops").select(DROP_SELECT).eq("id", dropId).maybeSingle();
+
+  // Produção pode ainda não ter a migration de prep_seconds.
+  if (error && /prep_seconds/i.test(error.message)) {
+    const fallback = await supabase
+      .from("drops")
+      .select(
+        "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, keyword, read_seconds, dispute_seconds, current_position",
+      )
+      .eq("id", dropId)
+      .maybeSingle();
+    data = fallback.data as DropRow | null;
+    error = fallback.error;
+  }
+
   if (error || !data) return null;
-  const row = data as DropRow;
+  const row = { prep_seconds: 300, ...(data as DropRow) };
   const { pieces, queue } = await loadPiecesAndQueue(row.id, myId);
   return toActiveDrop(row, pieces, queue);
 }
 
-export async function getActiveDrop(myId: number | null = null): Promise<ActiveDrop | null> {
+async function selectDrops(orderDesc = true) {
   const supabase = createServiceClient();
-  const { data: drops, error } = await supabase
-    .from("drops")
-    .select(DROP_SELECT)
-    .order("id", { ascending: false });
+  const ordered = () => {
+    const query = supabase.from("drops").select(DROP_SELECT);
+    return orderDesc ? query.order("id", { ascending: false }) : query;
+  };
 
+  let { data, error } = await ordered();
+  if (error && /prep_seconds/i.test(error.message)) {
+    const query = supabase
+      .from("drops")
+      .select(
+        "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, keyword, read_seconds, dispute_seconds, current_position",
+      );
+    const fallback = await (orderDesc ? query.order("id", { ascending: false }) : query);
+    data = (fallback.data ?? []).map((row) => ({ prep_seconds: 300, ...row })) as DropRow[];
+    error = fallback.error;
+  }
+
+  return { data: (data as DropRow[] | null) ?? null, error };
+}
+
+export async function getActiveDrop(myId: number | null = null): Promise<ActiveDrop | null> {
+  const { data: drops, error } = await selectDrops(true);
   if (error || !drops?.length) return null;
 
-  const rows = drops as DropRow[];
   const chosen =
-    rows.find((drop) => drop.status === "live") ??
-    rows.find((drop) => drop.status === "scheduled") ??
-    rows[0];
+    drops.find((drop) => drop.status === "live") ??
+    drops.find((drop) => drop.status === "scheduled") ??
+    drops[0];
 
   const { pieces, queue } = await loadPiecesAndQueue(chosen.id, myId);
-  return toActiveDrop(chosen, pieces, queue);
+  return toActiveDrop({ prep_seconds: 300, ...chosen }, pieces, queue);
 }
 
 export async function getParticipant(id: number): Promise<Participant | null> {
