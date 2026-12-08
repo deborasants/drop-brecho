@@ -238,7 +238,7 @@ export async function getDropById(
   }
 
   if (error || !data) return null;
-  const row = { prep_seconds: 300, ...(data as DropRow) };
+  const row = { ...(data as DropRow), prep_seconds: (data as DropRow).prep_seconds ?? 300 };
   const { pieces, queue } = await loadPiecesAndQueue(row.id, myId);
   return toActiveDrop(row, pieces, queue);
 }
@@ -258,7 +258,10 @@ async function selectDrops(orderDesc = true) {
         "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, keyword, read_seconds, dispute_seconds, current_position",
       );
     const fallback = await (orderDesc ? query.order("id", { ascending: false }) : query);
-    data = (fallback.data ?? []).map((row) => ({ prep_seconds: 300, ...row })) as DropRow[];
+    data = (fallback.data ?? []).map((row) => ({
+      ...(row as DropRow),
+      prep_seconds: (row as { prep_seconds?: number }).prep_seconds ?? 300,
+    })) as DropRow[];
     error = fallback.error;
   }
 
@@ -275,7 +278,7 @@ export async function getActiveDrop(myId: number | null = null): Promise<ActiveD
     drops[0];
 
   const { pieces, queue } = await loadPiecesAndQueue(chosen.id, myId);
-  return toActiveDrop({ prep_seconds: 300, ...chosen }, pieces, queue);
+  return toActiveDrop({ ...chosen, prep_seconds: chosen.prep_seconds ?? 300 }, pieces, queue);
 }
 
 export async function getParticipant(id: number): Promise<Participant | null> {
