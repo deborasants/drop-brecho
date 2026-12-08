@@ -10,6 +10,8 @@ import { formatWhatsapp } from "@/lib/phone";
 import { createServiceClient } from "@/lib/supabase/service";
 import { saleMessage, whatsappHref } from "@/lib/whatsapp";
 
+export const dynamic = "force-dynamic";
+
 type Entry = {
   id: number;
   piece_id: number;

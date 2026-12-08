@@ -1,6 +1,8 @@
 import { AdminNav } from "@/components/admin-nav";
 import { requireAdmin } from "@/app/actions";
 
+export const dynamic = "force-dynamic";
+
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
   return (
