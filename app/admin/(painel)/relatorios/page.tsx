@@ -1,4 +1,7 @@
+import { AdminCard } from "@/components/admin-card";
+import { AdminPageHeader } from "@/components/admin-page-header";
 import { CallLink } from "@/components/call-link";
+import { dropStatusLabel, type DropStatus } from "@/lib/drop-data";
 import { formatBRL, formatWhen } from "@/lib/format";
 import { createServiceClient } from "@/lib/supabase/service";
 import { saleMessage, whatsappHref } from "@/lib/whatsapp";
@@ -35,52 +38,66 @@ export default async function RelatoriosPage() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="font-serif text-4xl">Relatórios</h1>
-        <p className="mt-2 text-[#5c534c]">
-          Histórico dos drops, das desistências e das vendas encaminhadas no WhatsApp.
-        </p>
-      </div>
+      <AdminPageHeader
+        title="Relatórios"
+        description="Histórico dos drops, das desistências e das vendas encaminhadas no WhatsApp."
+      />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3">
         <Stat label="Drops" value={String(drops?.length ?? 0)} />
         <Stat label="Prioridade reduzida" value={String(reduced)} />
         <Stat label="Lista negra" value={String(blocked)} />
       </div>
 
-      <section className="overflow-x-auto rounded-[28px] border border-black/10 bg-white">
-        <table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="border-b text-[#5c534c]">
-            <tr>
-              <th className="px-4 py-3 font-medium">Drop</th>
-              <th className="px-4 py-3 font-medium">Quando</th>
-              <th className="px-4 py-3 font-medium">Estado</th>
-              <th className="px-4 py-3 font-medium">Na fila</th>
-              <th className="px-4 py-3 font-medium">Desistências</th>
-              <th className="px-4 py-3 font-medium">Chamadas</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(drops ?? []).map((drop) => {
-              const row = counts.get(drop.id) ?? { waiting: 0, withdrawn: 0, called: 0 };
-              return (
-                <tr key={drop.id} className="border-b border-black/5">
-                  <td className="px-4 py-3">{drop.title}</td>
-                  <td className="px-4 py-3 capitalize">{formatWhen(drop.scheduled_for)}</td>
-                  <td className="px-4 py-3">{drop.status}</td>
-                  <td className="px-4 py-3">{row.waiting}</td>
-                  <td className="px-4 py-3">{row.withdrawn}</td>
-                  <td className="px-4 py-3">{row.called}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </section>
+      <AdminCard className="overflow-hidden p-0">
+        <div className="hidden border-b border-black/10 px-4 py-3 text-xs uppercase tracking-[0.14em] text-[#5c534c] md:grid md:grid-cols-[1.2fr_1.5fr_0.7fr_0.5fr_0.7fr_0.6fr]">
+          <span>Drop</span>
+          <span>Quando</span>
+          <span>Estado</span>
+          <span>Na fila</span>
+          <span>Desistências</span>
+          <span>Chamadas</span>
+        </div>
+        <ul>
+          {(drops ?? []).map((drop) => {
+            const row = counts.get(drop.id) ?? { waiting: 0, withdrawn: 0, called: 0 };
+            return (
+              <li
+                key={drop.id}
+                className="border-b border-black/5 px-4 py-3 last:border-b-0 md:grid md:grid-cols-[1.2fr_1.5fr_0.7fr_0.5fr_0.7fr_0.6fr] md:items-center md:gap-2"
+              >
+                <p className="font-medium">{drop.title}</p>
+                <p className="mt-1 text-sm capitalize text-[#5c534c] md:mt-0">
+                  {formatWhen(drop.scheduled_for)}
+                </p>
+                <p className="mt-1 text-sm text-[#9c4a32] md:mt-0">
+                  {dropStatusLabel(drop.status as DropStatus)}
+                </p>
+                <p className="mt-1 text-sm text-[#5c534c] md:mt-0">
+                  <span className="md:hidden">Na fila: </span>
+                  {row.waiting}
+                </p>
+                <p className="mt-1 text-sm text-[#5c534c] md:mt-0">
+                  <span className="md:hidden">Desistências: </span>
+                  {row.withdrawn}
+                </p>
+                <p className="mt-1 text-sm text-[#5c534c] md:mt-0">
+                  <span className="md:hidden">Chamadas: </span>
+                  {row.called}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </AdminCard>
 
       <section className="space-y-3">
         <h2 className="font-serif text-2xl">Vendas encaminhadas</h2>
-        {(sales ?? []).length === 0 ? <p className="text-sm text-[#5c534c]">Nenhuma chamada ainda.</p> : null}
+        {(sales ?? []).length === 0 ? (
+          <AdminCard>
+            <p className="text-sm text-[#5c534c]">Nenhuma chamada ainda.</p>
+          </AdminCard>
+        ) : null}
         {(sales ?? []).map((sale) => {
           const person = asOne(sale.participants);
           const piece = asOne(sale.pieces);
@@ -89,15 +106,15 @@ export default async function RelatoriosPage() {
               ? whatsappHref(person.whatsapp, saleMessage(person.name, piece.name, formatBRL(Number(piece.price))))
               : "";
           return (
-            <article key={sale.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/10 bg-white px-4 py-3">
+            <AdminCard key={sale.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div>
                 <p className="font-medium">
                   {piece?.name} · {person?.name}
                 </p>
-                <p className="text-xs text-[#5c534c] capitalize">{formatWhen(sale.called_at)}</p>
+                <p className="text-xs capitalize text-[#5c534c]">{formatWhen(sale.called_at)}</p>
               </div>
               {href ? <CallLink entryId={sale.queue_entry_id} href={href} /> : null}
-            </article>
+            </AdminCard>
           );
         })}
       </section>
@@ -107,10 +124,10 @@ export default async function RelatoriosPage() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[24px] border border-black/10 bg-white p-4">
+    <AdminCard>
       <p className="text-xs uppercase tracking-[0.14em] text-[#5c534c]">{label}</p>
-      <p className="font-serif text-4xl">{value}</p>
-    </div>
+      <p className="font-serif text-4xl text-[#241c18]">{value}</p>
+    </AdminCard>
   );
 }
 

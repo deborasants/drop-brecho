@@ -32,6 +32,15 @@ export type Participant = {
   standing: Standing;
 };
 
+export type DropSummary = {
+  id: number;
+  title: string;
+  scheduledFor: string;
+  startsAt: string;
+  status: DropStatus;
+  phase: DropPhase;
+};
+
 export type ActiveDrop = {
   id: number;
   title: string;
@@ -42,6 +51,7 @@ export type ActiveDrop = {
   phaseEndsAt: string | null;
   whatsappGroupUrl: string;
   keyword: string;
+  prepSeconds: number;
   readSeconds: number;
   disputeSeconds: number;
   currentPosition: number;
@@ -59,12 +69,22 @@ type DropRow = {
   phase_ends_at: string | null;
   whatsapp_group_url: string;
   keyword: string;
+  prep_seconds: number;
   read_seconds: number;
   dispute_seconds: number;
   current_position: number;
 };
 
-function rankQueue(
+const DROP_SELECT =
+  "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, keyword, prep_seconds, read_seconds, dispute_seconds, current_position";
+
+export function dropStatusLabel(status: DropStatus) {
+  if (status === "live") return "Ao vivo";
+  if (status === "ended") return "Encerrado";
+  return "Agendado";
+}
+
+export function rankQueue(
   rows: {
     id: number;
     piece_id: number;
@@ -76,16 +96,27 @@ function rankQueue(
   }[],
   myId: number | null,
 ): QueueCard[] {
-  const waiting = rows
-    .filter((row) => row.status === "waiting")
-    .sort((a, b) => {
-      const priority = Number(a.standing === "reduced") - Number(b.standing === "reduced");
-      if (priority !== 0) return priority;
-      const time = a.joined_at.localeCompare(b.joined_at);
-      if (time !== 0) return time;
-      return a.id - b.id;
-    });
-  const ranks = new Map(waiting.map((row, index) => [row.id, index + 1]));
+  const ranks = new Map<number, number>();
+  const byPiece = new Map<number, typeof rows>();
+
+  for (const row of rows) {
+    if (row.status !== "waiting") continue;
+    const list = byPiece.get(row.piece_id) ?? [];
+    list.push(row);
+    byPiece.set(row.piece_id, list);
+  }
+
+  for (const [, list] of byPiece) {
+    list
+      .sort((a, b) => {
+        const priority = Number(a.standing === "reduced") - Number(b.standing === "reduced");
+        if (priority !== 0) return priority;
+        const time = a.joined_at.localeCompare(b.joined_at);
+        if (time !== 0) return time;
+        return a.id - b.id;
+      })
+      .forEach((row, index) => ranks.set(row.id, index + 1));
+  }
 
   return rows
     .map((row) => ({
@@ -99,6 +130,8 @@ function rankQueue(
       rank: ranks.get(row.id) ?? null,
     }))
     .sort((a, b) => {
+      const byPieceId = a.pieceId - b.pieceId;
+      if (byPieceId !== 0) return byPieceId;
       const group = (status: QueueCard["status"]) =>
         status === "waiting" ? 0 : status === "called" ? 1 : 2;
       const byGroup = group(a.status) - group(b.status);
@@ -107,27 +140,12 @@ function rankQueue(
     });
 }
 
-export async function getActiveDrop(myId: number | null = null): Promise<ActiveDrop | null> {
+async function loadPiecesAndQueue(dropId: number, myId: number | null) {
   const supabase = createServiceClient();
-  const { data: drops, error } = await supabase
-    .from("drops")
-    .select(
-      "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, keyword, read_seconds, dispute_seconds, current_position",
-    )
-    .order("id", { ascending: false });
-
-  if (error || !drops?.length) return null;
-
-  const rows = drops as DropRow[];
-  const chosen =
-    rows.find((drop) => drop.status === "live") ??
-    rows.find((drop) => drop.status === "scheduled") ??
-    rows[0];
-
   const { data: pieceRows } = await supabase
     .from("pieces")
     .select("id, position, name, price, size, measurements, piece_photos(position, alt)")
-    .eq("drop_id", chosen.id)
+    .eq("drop_id", dropId)
     .order("position");
 
   const pieces: Piece[] = (pieceRows ?? []).map((piece) => {
@@ -151,22 +169,83 @@ export async function getActiveDrop(myId: number | null = null): Promise<ActiveD
         .in("piece_id", pieceIds)
     : { data: [] };
 
+  return { pieces, queue: rankQueue(queueRows ?? [], myId) };
+}
+
+function toActiveDrop(row: DropRow, pieces: Piece[], queue: QueueCard[]): ActiveDrop {
   return {
-    id: chosen.id,
-    title: chosen.title,
-    scheduledFor: chosen.scheduled_for,
-    startsAt: chosen.starts_at,
-    status: chosen.status,
-    phase: chosen.phase,
-    phaseEndsAt: chosen.phase_ends_at,
-    whatsappGroupUrl: chosen.whatsapp_group_url,
-    keyword: chosen.keyword,
-    readSeconds: chosen.read_seconds,
-    disputeSeconds: chosen.dispute_seconds,
-    currentPosition: chosen.current_position,
+    id: row.id,
+    title: row.title,
+    scheduledFor: row.scheduled_for,
+    startsAt: row.starts_at,
+    status: row.status,
+    phase: row.phase,
+    phaseEndsAt: row.phase_ends_at,
+    whatsappGroupUrl: row.whatsapp_group_url,
+    keyword: row.keyword,
+    prepSeconds: row.prep_seconds ?? 300,
+    readSeconds: row.read_seconds,
+    disputeSeconds: row.dispute_seconds,
+    currentPosition: row.current_position,
     pieces,
-    queue: rankQueue(queueRows ?? [], myId),
+    queue,
   };
+}
+
+export async function listDrops(): Promise<DropSummary[]> {
+  const { data, error } = await createServiceClient()
+    .from("drops")
+    .select("id, title, scheduled_for, starts_at, status, phase")
+    .order("id", { ascending: false });
+  if (error || !data) return [];
+  return data.map((row) => ({
+    id: row.id,
+    title: row.title,
+    scheduledFor: row.scheduled_for,
+    startsAt: row.starts_at,
+    status: row.status as DropStatus,
+    phase: row.phase as DropPhase,
+  }));
+}
+
+export function pickDefaultDropId(drops: DropSummary[]) {
+  return (
+    drops.find((drop) => drop.status === "live")?.id ??
+    drops.find((drop) => drop.status === "scheduled")?.id ??
+    drops[0]?.id ??
+    null
+  );
+}
+
+export async function getDropById(
+  dropId: number,
+  myId: number | null = null,
+): Promise<ActiveDrop | null> {
+  const supabase = createServiceClient();
+  const { data, error } = await supabase.from("drops").select(DROP_SELECT).eq("id", dropId).maybeSingle();
+  if (error || !data) return null;
+  const row = data as DropRow;
+  const { pieces, queue } = await loadPiecesAndQueue(row.id, myId);
+  return toActiveDrop(row, pieces, queue);
+}
+
+export async function getActiveDrop(myId: number | null = null): Promise<ActiveDrop | null> {
+  const supabase = createServiceClient();
+  const { data: drops, error } = await supabase
+    .from("drops")
+    .select(DROP_SELECT)
+    .order("id", { ascending: false });
+
+  if (error || !drops?.length) return null;
+
+  const rows = drops as DropRow[];
+  const chosen =
+    rows.find((drop) => drop.status === "live") ??
+    rows.find((drop) => drop.status === "scheduled") ??
+    rows[0];
+
+  const { pieces, queue } = await loadPiecesAndQueue(chosen.id, myId);
+  return toActiveDrop(chosen, pieces, queue);
 }
 
 export async function getParticipant(id: number): Promise<Participant | null> {

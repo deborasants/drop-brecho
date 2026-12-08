@@ -1,3 +1,5 @@
+import { AdminCard } from "@/components/admin-card";
+import { AdminPageHeader } from "@/components/admin-page-header";
 import { StandingButtons } from "@/components/standing-buttons";
 import type { Standing } from "@/lib/drop-data";
 import { formatWhatsapp } from "@/lib/phone";
@@ -13,23 +15,29 @@ export default async function PessoasPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif text-4xl">Pessoas</h1>
-        <p className="mt-2 text-[#5c534c]">
-          Prioridade reduzida entra atrás da fila normal. Lista negra não consegue disputar.
-        </p>
-      </div>
-      <ul className="space-y-3">
-        {people.map((person) => (
-          <li key={person.id} className="rounded-[24px] border border-black/10 bg-white p-4">
-            <p className="font-medium">{person.name}</p>
-            <p className="text-sm text-[#5c534c]">{formatWhatsapp(person.whatsapp)}</p>
-            <div className="mt-3">
-              <StandingButtons participantId={person.id} standing={person.standing as Standing} />
-            </div>
-          </li>
-        ))}
-      </ul>
+      <AdminPageHeader
+        title="Pessoas"
+        description="Prioridade reduzida entra atrás da fila normal. Lista negra não consegue disputar."
+      />
+      {people.length === 0 ? (
+        <AdminCard>
+          <p className="text-sm text-[#5c534c]">Ninguém cadastrado ainda.</p>
+        </AdminCard>
+      ) : (
+        <ul className="space-y-3">
+          {people.map((person) => (
+            <li key={person.id}>
+              <AdminCard>
+                <p className="font-medium text-[#241c18]">{person.name}</p>
+                <p className="text-sm text-[#5c534c]">{formatWhatsapp(person.whatsapp)}</p>
+                <div className="mt-3">
+                  <StandingButtons participantId={person.id} standing={person.standing as Standing} />
+                </div>
+              </AdminCard>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

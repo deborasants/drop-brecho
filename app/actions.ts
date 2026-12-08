@@ -134,12 +134,22 @@ export async function signOutAdmin() {
   redirect("/admin/login");
 }
 
+function revalidateAdminDrop(dropId?: number) {
+  revalidatePath("/");
+  revalidatePath("/sala");
+  revalidatePath("/admin");
+  revalidatePath("/admin/fila");
+  revalidatePath("/admin/relatorios");
+  if (dropId) revalidatePath(`/admin/fila/${dropId}`);
+}
+
 export async function saveDrop(formData: FormData) {
   await requireAdmin();
   const id = Number(formData.get("id"));
   const title = String(formData.get("title") ?? "").trim();
   const keyword = String(formData.get("keyword") ?? "").trim();
   const whatsappGroupUrl = String(formData.get("whatsappGroupUrl") ?? "").trim();
+  const prepSeconds = Number(formData.get("prepSeconds"));
   const readSeconds = Number(formData.get("readSeconds"));
   const disputeSeconds = Number(formData.get("disputeSeconds"));
   const scheduledRaw = String(formData.get("scheduledFor") ?? "");
@@ -147,8 +157,15 @@ export async function saveDrop(formData: FormData) {
   if (!title || !keyword || !whatsappGroupUrl) {
     return fail("Preencha título, palavra-chave e link do grupo.");
   }
-  if (!Number.isInteger(readSeconds) || readSeconds < 5 || disputeSeconds < 5) {
-    return fail("Os tempos de leitura e disputa precisam ter pelo menos 5 segundos.");
+  if (
+    !Number.isInteger(prepSeconds) ||
+    prepSeconds < 30 ||
+    !Number.isInteger(readSeconds) ||
+    readSeconds < 5 ||
+    !Number.isInteger(disputeSeconds) ||
+    disputeSeconds < 5
+  ) {
+    return fail("Preparativos ≥ 30s; leitura e disputa ≥ 5s.");
   }
 
   const supabase = createServiceClient();
@@ -162,6 +179,7 @@ export async function saveDrop(formData: FormData) {
     title,
     keyword,
     whatsapp_group_url: whatsappGroupUrl,
+    prep_seconds: prepSeconds,
     read_seconds: readSeconds,
     dispute_seconds: disputeSeconds,
   };
@@ -174,10 +192,68 @@ export async function saveDrop(formData: FormData) {
 
   const { error } = await supabase.from("drops").update(patch).eq("id", id);
   if (error) return fail(error.message);
-  revalidatePath("/");
-  revalidatePath("/sala");
-  revalidatePath("/admin");
+  revalidateAdminDrop(id);
   return ok();
+}
+
+export async function startDrop(dropId: number) {
+  await requireAdmin();
+  const supabase = createServiceClient();
+  const { data: drop } = await supabase
+    .from("drops")
+    .select("id, status, prep_seconds")
+    .eq("id", dropId)
+    .maybeSingle();
+  if (!drop) return fail("Drop não encontrado.");
+  if (drop.status !== "scheduled") return fail("Só dá para começar um drop agendado.");
+
+  const prep = drop.prep_seconds ?? 300;
+  const { error } = await supabase
+    .from("drops")
+    .update({
+      status: "live",
+      phase: "waiting",
+      current_position: 1,
+      starts_at: new Date().toISOString(),
+      phase_ends_at: new Date(Date.now() + prep * 1000).toISOString(),
+    })
+    .eq("id", dropId)
+    .eq("status", "scheduled");
+  if (error) return fail(error.message);
+  revalidateAdminDrop(dropId);
+  return ok();
+}
+
+export async function createFirstDrop(formData: FormData) {
+  await requireAdmin();
+  const title = String(formData.get("title") ?? "").trim() || "Drop de sábado";
+  const keyword = String(formData.get("keyword") ?? "").trim() || "quero";
+  const whatsappGroupUrl =
+    String(formData.get("whatsappGroupUrl") ?? "").trim() || "https://chat.whatsapp.com/";
+  const scheduledRaw = String(formData.get("scheduledFor") ?? "");
+  const scheduled = scheduledRaw
+    ? new Date(scheduledRaw).toISOString()
+    : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  const { data, error } = await createServiceClient()
+    .from("drops")
+    .insert({
+      title,
+      scheduled_for: scheduled,
+      starts_at: scheduled,
+      status: "scheduled",
+      phase: "waiting",
+      whatsapp_group_url: whatsappGroupUrl,
+      keyword,
+      prep_seconds: 300,
+      read_seconds: 30,
+      dispute_seconds: 30,
+    })
+    .select("id")
+    .single();
+  if (error || !data) return fail(error?.message ?? "Não consegui criar o drop.");
+  revalidateAdminDrop(data.id);
+  redirect(`/admin?dropId=${data.id}`);
 }
 
 export async function setStanding(participantId: number, standing: "ok" | "reduced" | "blocked") {
@@ -223,9 +299,7 @@ export async function registerCall(entryId: number) {
     { onConflict: "queue_entry_id" },
   );
   if (error) return fail(error.message);
-  revalidatePath("/admin/fila");
-  revalidatePath("/admin/relatorios");
-  revalidatePath("/sala");
+  revalidateAdminDrop(piece.drop_id);
   return ok();
 }
 
@@ -251,6 +325,7 @@ export async function createNextDrop() {
       phase: "waiting",
       whatsapp_group_url: source.whatsapp_group_url,
       keyword: source.keyword,
+      prep_seconds: source.prep_seconds ?? 300,
       read_seconds: source.read_seconds,
       dispute_seconds: source.dispute_seconds,
     })
@@ -258,38 +333,99 @@ export async function createNextDrop() {
     .single();
   if (error || !created) return fail(error?.message ?? "Não consegui criar o próximo drop.");
 
-  const { data: pieces } = await supabase
-    .from("pieces")
-    .select("id, position, name, price, size, measurements")
-    .eq("drop_id", source.id);
+  revalidateAdminDrop(created.id);
+  redirect(`/admin?dropId=${created.id}`);
+}
 
-  for (const piece of pieces ?? []) {
-    const { data: inserted } = await supabase
-      .from("pieces")
-      .insert({
-        drop_id: created.id,
-        position: piece.position,
-        name: piece.name,
-        price: piece.price,
-        size: piece.size,
-        measurements: piece.measurements,
-      })
-      .select("id")
-      .single();
-    if (!inserted) continue;
-    const { data: photos } = await supabase
-      .from("piece_photos")
-      .select("position, alt")
-      .eq("piece_id", piece.id);
-    if (photos?.length) {
-      await supabase.from("piece_photos").insert(
-        photos.map((photo) => ({ ...photo, piece_id: inserted.id })),
-      );
-    }
+export async function savePiece(formData: FormData) {
+  await requireAdmin();
+  const dropId = Number(formData.get("dropId"));
+  const pieceId = Number(formData.get("pieceId") || 0);
+  const name = String(formData.get("name") ?? "").trim();
+  const size = String(formData.get("size") ?? "").trim();
+  const measurements = String(formData.get("measurements") ?? "").trim();
+  const price = Number(String(formData.get("price") ?? "").replace(",", "."));
+
+  if (!dropId || !name || !size || !measurements || !Number.isFinite(price) || price < 0) {
+    return fail("Preencha nome, preço, tamanho e medidas.");
   }
 
-  revalidatePath("/");
-  revalidatePath("/admin");
-  revalidatePath("/admin/relatorios");
+  const supabase = createServiceClient();
+
+  if (pieceId) {
+    const { error } = await supabase
+      .from("pieces")
+      .update({ name, price, size, measurements })
+      .eq("id", pieceId)
+      .eq("drop_id", dropId);
+    if (error) return fail(error.message);
+  } else {
+    const { data: last } = await supabase
+      .from("pieces")
+      .select("position")
+      .eq("drop_id", dropId)
+      .order("position", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const position = (last?.position ?? 0) + 1;
+    const { data: inserted, error } = await supabase
+      .from("pieces")
+      .insert({ drop_id: dropId, position, name, price, size, measurements })
+      .select("id")
+      .single();
+    if (error || !inserted) return fail(error?.message ?? "Não consegui criar a peça.");
+    await supabase.from("piece_photos").insert({
+      piece_id: inserted.id,
+      position: 1,
+      alt: name,
+    });
+  }
+
+  revalidateAdminDrop(dropId);
+  return ok();
+}
+
+export async function deletePiece(pieceId: number, dropId: number) {
+  await requireAdmin();
+  const { error } = await createServiceClient().from("pieces").delete().eq("id", pieceId).eq("drop_id", dropId);
+  if (error) return fail(error.message);
+
+  const supabase = createServiceClient();
+  const { data: remaining } = await supabase
+    .from("pieces")
+    .select("id")
+    .eq("drop_id", dropId)
+    .order("position");
+  for (const [index, piece] of (remaining ?? []).entries()) {
+    await supabase.from("pieces").update({ position: index + 1 }).eq("id", piece.id);
+  }
+
+  revalidateAdminDrop(dropId);
+  return ok();
+}
+
+export async function movePiece(pieceId: number, dropId: number, direction: "up" | "down") {
+  await requireAdmin();
+  const supabase = createServiceClient();
+  const { data: pieces } = await supabase
+    .from("pieces")
+    .select("id, position")
+    .eq("drop_id", dropId)
+    .order("position");
+  const list = pieces ?? [];
+  const index = list.findIndex((piece) => piece.id === pieceId);
+  if (index < 0) return fail("Peça não encontrada.");
+  const swapWith = direction === "up" ? index - 1 : index + 1;
+  if (swapWith < 0 || swapWith >= list.length) return ok();
+
+  const a = list[index];
+  const b = list[swapWith];
+  const temp = Math.max(...list.map((piece) => piece.position)) + 1;
+  const { error: e0 } = await supabase.from("pieces").update({ position: temp }).eq("id", a.id);
+  const { error: e1 } = await supabase.from("pieces").update({ position: a.position }).eq("id", b.id);
+  const { error: e2 } = await supabase.from("pieces").update({ position: b.position }).eq("id", a.id);
+  if (e0 || e1 || e2) return fail(e0?.message ?? e1?.message ?? e2?.message ?? "Não consegui reordenar.");
+
+  revalidateAdminDrop(dropId);
   return ok();
 }

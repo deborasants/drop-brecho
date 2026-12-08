@@ -2,6 +2,8 @@ export function formatBRL(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+const saopaulo = { timeZone: "America/Sao_Paulo" } as const;
+
 export function formatWhen(iso: string) {
   return new Date(iso).toLocaleString("pt-BR", {
     weekday: "long",
@@ -9,6 +11,7 @@ export function formatWhen(iso: string) {
     month: "long",
     hour: "2-digit",
     minute: "2-digit",
+    ...saopaulo,
   });
 }
 
@@ -17,6 +20,7 @@ export function formatClock(iso: string) {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
+    ...saopaulo,
   });
 }
 
