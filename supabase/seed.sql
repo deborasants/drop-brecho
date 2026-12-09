@@ -22,6 +22,7 @@ created as (
     phase,
     whatsapp_group_url,
     keyword,
+    claim_mode,
     read_seconds,
     dispute_seconds
   )
@@ -33,23 +34,24 @@ created as (
     'waiting',
     'https://chat.whatsapp.com/dropbrecho',
     'LACO',
+    'keyword',
     30,
     30
   from when_drop
   returning id
 ),
-catalog(position, name, price, size, measurements) as (
+catalog(position, name, price, size, measurements, keyword) as (
   values
-    (1, 'Camisa de linho off-white', 89.00, 'M', 'Ombro 40 cm · busto 96 cm · comprimento 68 cm'),
-    (2, 'Vestido midi floral', 140.00, 'P', 'Busto 86 cm · cintura 70 cm · comprimento 112 cm'),
-    (3, 'Calça reta jeans', 120.00, '38', 'Cintura 72 cm · quadril 96 cm · comprimento 98 cm'),
-    (4, 'Blazer areia', 180.00, 'M', 'Ombro 42 cm · busto 100 cm · manga 60 cm'),
-    (5, 'Saia plissada', 75.00, 'P', 'Cintura 68 cm · comprimento 52 cm'),
-    (6, 'Trench curto', 210.00, 'G', 'Ombro 44 cm · busto 108 cm · comprimento 80 cm')
+    (1, 'Camisa de linho off-white', 89.00, 'M', 'Ombro 40 cm · busto 96 cm · comprimento 68 cm', 'laco'),
+    (2, 'Vestido midi floral', 140.00, 'P', 'Busto 86 cm · cintura 70 cm · comprimento 112 cm', 'rosa'),
+    (3, 'Calça reta jeans', 120.00, '38', 'Cintura 72 cm · quadril 96 cm · comprimento 98 cm', 'mesa'),
+    (4, 'Blazer areia', 180.00, 'M', 'Ombro 42 cm · busto 100 cm · manga 60 cm', 'bolo'),
+    (5, 'Saia plissada', 75.00, 'P', 'Cintura 68 cm · comprimento 52 cm', 'flor'),
+    (6, 'Trench curto', 210.00, 'G', 'Ombro 44 cm · busto 108 cm · comprimento 80 cm', 'vento')
 ),
 inserted_pieces as (
-  insert into public.pieces (drop_id, position, name, price, size, measurements)
-  select created.id, catalog.position, catalog.name, catalog.price, catalog.size, catalog.measurements
+  insert into public.pieces (drop_id, position, name, price, size, measurements, keyword)
+  select created.id, catalog.position, catalog.name, catalog.price, catalog.size, catalog.measurements, catalog.keyword
   from created
   cross join catalog
   returning id, position, name

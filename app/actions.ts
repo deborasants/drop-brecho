@@ -9,6 +9,7 @@ import {
   readParticipantId,
   writeParticipantCookie,
 } from "@/lib/session";
+import { pickKeyword, type ClaimMode } from "@/lib/keywords";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -134,6 +135,24 @@ export async function signOutAdmin() {
   redirect("/admin/login");
 }
 
+function claimModeFrom(formData: FormData): ClaimMode {
+  return formData.get("claimMode") === "keyword" ? "keyword" : "button";
+}
+
+async function ensurePieceKeywords(dropId: number) {
+  const supabase = createServiceClient();
+  const { data: pieces } = await supabase.from("pieces").select("id, keyword").eq("drop_id", dropId);
+  const used = (pieces ?? []).map((piece) => piece.keyword);
+  for (const piece of pieces ?? []) {
+    if (piece.keyword) continue;
+    const keyword = pickKeyword(used);
+    used.push(keyword);
+    const { error } = await supabase.from("pieces").update({ keyword }).eq("id", piece.id);
+    if (error) return error.message;
+  }
+  return null;
+}
+
 function revalidateAdminDrop(dropId?: number) {
   revalidatePath("/");
   revalidatePath("/sala");
@@ -147,15 +166,15 @@ export async function saveDrop(formData: FormData) {
   await requireAdmin();
   const id = Number(formData.get("id"));
   const title = String(formData.get("title") ?? "").trim();
-  const keyword = String(formData.get("keyword") ?? "").trim();
+  const claimMode = claimModeFrom(formData);
   const whatsappGroupUrl = String(formData.get("whatsappGroupUrl") ?? "").trim();
   const prepSeconds = Number(formData.get("prepSeconds"));
   const readSeconds = Number(formData.get("readSeconds"));
   const disputeSeconds = Number(formData.get("disputeSeconds"));
   const scheduledRaw = String(formData.get("scheduledFor") ?? "");
 
-  if (!title || !keyword || !whatsappGroupUrl) {
-    return fail("Preencha título, palavra-chave e link do grupo.");
+  if (!title || !whatsappGroupUrl) {
+    return fail("Preencha título e link do grupo.");
   }
   if (
     !Number.isInteger(prepSeconds) ||
@@ -177,7 +196,7 @@ export async function saveDrop(formData: FormData) {
 
   const patch: Record<string, string | number> = {
     title,
-    keyword,
+    claim_mode: claimMode,
     whatsapp_group_url: whatsappGroupUrl,
     prep_seconds: prepSeconds,
     read_seconds: readSeconds,
@@ -192,6 +211,10 @@ export async function saveDrop(formData: FormData) {
 
   const { error } = await supabase.from("drops").update(patch).eq("id", id);
   if (error) return fail(error.message);
+  if (claimMode === "keyword") {
+    const keywordError = await ensurePieceKeywords(id);
+    if (keywordError) return fail(keywordError);
+  }
   revalidateAdminDrop(id);
   return ok();
 }
@@ -227,7 +250,7 @@ export async function startDrop(dropId: number) {
 export async function createFirstDrop(formData: FormData) {
   await requireAdmin();
   const title = String(formData.get("title") ?? "").trim() || "Drop de sábado";
-  const keyword = String(formData.get("keyword") ?? "").trim() || "quero";
+  const claimMode = claimModeFrom(formData);
   const whatsappGroupUrl =
     String(formData.get("whatsappGroupUrl") ?? "").trim() || "https://chat.whatsapp.com/";
   const scheduledRaw = String(formData.get("scheduledFor") ?? "");
@@ -244,7 +267,8 @@ export async function createFirstDrop(formData: FormData) {
       status: "scheduled",
       phase: "waiting",
       whatsapp_group_url: whatsappGroupUrl,
-      keyword,
+      keyword: "quero",
+      claim_mode: claimMode,
       prep_seconds: 300,
       read_seconds: 30,
       dispute_seconds: 30,
@@ -324,7 +348,8 @@ export async function createNextDrop() {
       status: "scheduled",
       phase: "waiting",
       whatsapp_group_url: source.whatsapp_group_url,
-      keyword: source.keyword,
+      keyword: "quero",
+      claim_mode: source.claim_mode === "keyword" ? "keyword" : "button",
       prep_seconds: source.prep_seconds ?? 300,
       read_seconds: source.read_seconds,
       dispute_seconds: source.dispute_seconds,
@@ -368,9 +393,15 @@ export async function savePiece(formData: FormData) {
       .limit(1)
       .maybeSingle();
     const position = (last?.position ?? 0) + 1;
+    const { data: drop } = await supabase.from("drops").select("claim_mode").eq("id", dropId).maybeSingle();
+    let keyword: string | null = null;
+    if (drop?.claim_mode === "keyword") {
+      const { data: existing } = await supabase.from("pieces").select("keyword").eq("drop_id", dropId);
+      keyword = pickKeyword((existing ?? []).map((piece) => piece.keyword));
+    }
     const { data: inserted, error } = await supabase
       .from("pieces")
-      .insert({ drop_id: dropId, position, name, price, size, measurements })
+      .insert({ drop_id: dropId, position, name, price, size, measurements, keyword })
       .select("id")
       .single();
     if (error || !inserted) return fail(error?.message ?? "Não consegui criar a peça.");

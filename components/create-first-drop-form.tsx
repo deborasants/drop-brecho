@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createFirstDrop } from "@/app/actions";
 import { AdminCard } from "@/components/admin-card";
+import { ClaimModeField } from "@/components/claim-mode-field";
 
 const field =
   "h-11 w-full rounded-2xl border border-black/10 bg-white px-3 outline-none ring-[#9c4a32] focus:ring-2";
@@ -31,10 +32,7 @@ export function CreateFirstDropForm() {
           <span className="text-sm">Título</span>
           <input name="title" defaultValue="Drop de sábado" className={field} />
         </label>
-        <label className="space-y-1">
-          <span className="text-sm">Palavra-chave</span>
-          <input name="keyword" defaultValue="quero" className={field} />
-        </label>
+        <ClaimModeField defaultValue="button" />
         <label className="space-y-1">
           <span className="text-sm">Link do WhatsApp</span>
           <input name="whatsappGroupUrl" placeholder="https://chat.whatsapp.com/..." className={field} />

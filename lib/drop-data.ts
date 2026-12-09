@@ -1,4 +1,5 @@
 import { createServiceClient } from "@/lib/supabase/service";
+import type { ClaimMode } from "@/lib/keywords";
 
 export type Standing = "ok" | "reduced" | "blocked";
 export type DropStatus = "scheduled" | "live" | "ended";
@@ -11,6 +12,7 @@ export type Piece = {
   price: number;
   size: string;
   measurements: string;
+  keyword: string | null;
   photos: { position: number; alt: string }[];
 };
 
@@ -50,7 +52,7 @@ export type ActiveDrop = {
   phase: DropPhase;
   phaseEndsAt: string | null;
   whatsappGroupUrl: string;
-  keyword: string;
+  claimMode: ClaimMode;
   prepSeconds: number;
   readSeconds: number;
   disputeSeconds: number;
@@ -68,7 +70,7 @@ type DropRow = {
   phase: DropPhase;
   phase_ends_at: string | null;
   whatsapp_group_url: string;
-  keyword: string;
+  claim_mode?: ClaimMode;
   prep_seconds: number;
   read_seconds: number;
   dispute_seconds: number;
@@ -76,7 +78,13 @@ type DropRow = {
 };
 
 const DROP_SELECT =
-  "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, keyword, prep_seconds, read_seconds, dispute_seconds, current_position";
+  "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, claim_mode, prep_seconds, read_seconds, dispute_seconds, current_position";
+
+const DROP_SELECT_NO_CLAIM =
+  "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, prep_seconds, read_seconds, dispute_seconds, current_position";
+
+const DROP_SELECT_LEGACY =
+  "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, read_seconds, dispute_seconds, current_position";
 
 export function dropStatusLabel(status: DropStatus) {
   if (status === "live") return "Ao vivo";
@@ -142,14 +150,33 @@ export function rankQueue(
 
 async function loadPiecesAndQueue(dropId: number, myId: number | null) {
   const supabase = createServiceClient();
-  const { data: pieceRows } = await supabase
+  const withKeyword = await supabase
     .from("pieces")
-    .select("id, position, name, price, size, measurements, piece_photos(position, alt)")
+    .select("id, position, name, price, size, measurements, keyword, piece_photos(position, alt)")
     .eq("drop_id", dropId)
     .order("position");
+  const pieceQuery =
+    withKeyword.error && /keyword/i.test(withKeyword.error.message)
+      ? await supabase
+          .from("pieces")
+          .select("id, position, name, price, size, measurements, piece_photos(position, alt)")
+          .eq("drop_id", dropId)
+          .order("position")
+      : withKeyword;
+  const pieceRows = (pieceQuery.data ?? []) as Array<{
+    id: number;
+    position: number;
+    name: string;
+    price: number;
+    size: string;
+    measurements: string;
+    keyword?: string | null;
+    piece_photos: { position: number; alt: string }[] | null;
+  }>;
 
-  const pieces: Piece[] = (pieceRows ?? []).map((piece) => {
+  const pieces: Piece[] = pieceRows.map((piece) => {
     const photos = Array.isArray(piece.piece_photos) ? piece.piece_photos : [];
+    const keyword = typeof piece.keyword === "string" ? piece.keyword : null;
     return {
       id: piece.id,
       position: piece.position,
@@ -157,6 +184,7 @@ async function loadPiecesAndQueue(dropId: number, myId: number | null) {
       price: Number(piece.price),
       size: piece.size,
       measurements: piece.measurements,
+      keyword,
       photos: [...photos].sort((a, b) => a.position - b.position),
     };
   });
@@ -182,7 +210,7 @@ function toActiveDrop(row: DropRow, pieces: Piece[], queue: QueueCard[]): Active
     phase: row.phase,
     phaseEndsAt: row.phase_ends_at,
     whatsappGroupUrl: row.whatsapp_group_url,
-    keyword: row.keyword,
+    claimMode: row.claim_mode === "keyword" ? "keyword" : "button",
     prepSeconds: row.prep_seconds ?? 300,
     readSeconds: row.read_seconds,
     disputeSeconds: row.dispute_seconds,
@@ -217,55 +245,53 @@ export function pickDefaultDropId(drops: DropSummary[]) {
   );
 }
 
+export function concealKeywords(drop: ActiveDrop): ActiveDrop {
+  const reveal = drop.claimMode === "keyword" && drop.status === "live" && drop.phase === "dispute";
+  return {
+    ...drop,
+    pieces: drop.pieces.map((piece) => ({
+      ...piece,
+      keyword: reveal && piece.position === drop.currentPosition ? piece.keyword : null,
+    })),
+  };
+}
+
+async function readDropRows(orderDesc: boolean, dropId?: number) {
+  const supabase = createServiceClient();
+  const run = (columns: string) => {
+    let query = supabase.from("drops").select(columns);
+    if (dropId) query = query.eq("id", dropId);
+    return orderDesc ? query.order("id", { ascending: false }) : query;
+  };
+
+  let result = await run(DROP_SELECT);
+  if (result.error && /claim_mode/i.test(result.error.message)) {
+    result = await run(DROP_SELECT_NO_CLAIM);
+  }
+  if (result.error && /prep_seconds/i.test(result.error.message)) {
+    result = await run(DROP_SELECT_LEGACY);
+  }
+
+  const data = ((result.data ?? []) as unknown as DropRow[]).map((row) => ({
+    ...row,
+    prep_seconds: row.prep_seconds ?? 300,
+  }));
+  return { data, error: result.error };
+}
+
 export async function getDropById(
   dropId: number,
   myId: number | null = null,
 ): Promise<ActiveDrop | null> {
-  const supabase = createServiceClient();
-  let { data, error } = await supabase.from("drops").select(DROP_SELECT).eq("id", dropId).maybeSingle();
-
-  // Produção pode ainda não ter a migration de prep_seconds.
-  if (error && /prep_seconds/i.test(error.message)) {
-    const fallback = await supabase
-      .from("drops")
-      .select(
-        "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, keyword, read_seconds, dispute_seconds, current_position",
-      )
-      .eq("id", dropId)
-      .maybeSingle();
-    data = fallback.data as DropRow | null;
-    error = fallback.error;
-  }
-
-  if (error || !data) return null;
-  const row = { ...(data as DropRow), prep_seconds: (data as DropRow).prep_seconds ?? 300 };
+  const { data, error } = await readDropRows(false, dropId);
+  const row = data[0];
+  if (error || !row) return null;
   const { pieces, queue } = await loadPiecesAndQueue(row.id, myId);
   return toActiveDrop(row, pieces, queue);
 }
 
 async function selectDrops(orderDesc = true) {
-  const supabase = createServiceClient();
-  const ordered = () => {
-    const query = supabase.from("drops").select(DROP_SELECT);
-    return orderDesc ? query.order("id", { ascending: false }) : query;
-  };
-
-  let { data, error } = await ordered();
-  if (error && /prep_seconds/i.test(error.message)) {
-    const query = supabase
-      .from("drops")
-      .select(
-        "id, title, scheduled_for, starts_at, status, phase, phase_ends_at, whatsapp_group_url, keyword, read_seconds, dispute_seconds, current_position",
-      );
-    const fallback = await (orderDesc ? query.order("id", { ascending: false }) : query);
-    data = (fallback.data ?? []).map((row) => ({
-      ...(row as DropRow),
-      prep_seconds: (row as { prep_seconds?: number }).prep_seconds ?? 300,
-    })) as DropRow[];
-    error = fallback.error;
-  }
-
-  return { data: (data as DropRow[] | null) ?? null, error };
+  return readDropRows(orderDesc);
 }
 
 export async function getActiveDrop(myId: number | null = null): Promise<ActiveDrop | null> {

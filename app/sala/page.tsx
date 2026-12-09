@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { LojaShell } from "@/components/loja-shell";
 import { Room } from "@/components/room";
-import { getActiveDrop, getParticipant } from "@/lib/drop-data";
+import { concealKeywords, getActiveDrop, getParticipant } from "@/lib/drop-data";
 import { readParticipantId } from "@/lib/session";
 import { hasEnvVars } from "@/lib/utils";
 
@@ -30,7 +30,7 @@ export default async function SalaPage() {
     );
   }
 
-  const roomDrop = { ...drop, keyword: "" };
+  const roomDrop = concealKeywords(drop);
 
   return (
     <LojaShell dropId={drop.id}>

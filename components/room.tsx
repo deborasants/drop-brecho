@@ -178,8 +178,13 @@ function Live({
     setFrame(1);
   }, [viewing]);
 
+  useEffect(() => {
+    setKeyword("");
+  }, [drop.currentPosition, drop.phase]);
+
   const piece = drop.pieces.find((item) => item.position === viewing) ?? drop.pieces[0];
   const livePiece = drop.pieces.find((item) => item.position === drop.currentPosition);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const queue = useMemo(
     () => drop.queue.filter((entry) => entry.pieceId === piece?.id),
     [drop.queue, piece?.id],
@@ -230,7 +235,30 @@ function Live({
       ) : null}
 
       <figure className="overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-sm">
-        <div className="relative aspect-[4/5] bg-[#efe8df]">
+        <div
+          className="relative aspect-[4/5] touch-pan-y bg-[#efe8df]"
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {
+              // O navegador recusa a captura se o ponteiro já foi solto.
+            }
+            swipe.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerCancel={() => {
+            swipe.current = null;
+          }}
+          onPointerUp={(event) => {
+            const start = swipe.current;
+            swipe.current = null;
+            if (!start) return;
+            const dx = event.clientX - start.x;
+            const dy = event.clientY - start.y;
+            if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy)) return;
+            setFrame((current) => Math.min(photoCount, Math.max(1, current + (dx < 0 ? 1 : -1))));
+          }}
+        >
           <PieceArt
             piece={piece.position}
             frame={frame}
@@ -304,33 +332,65 @@ function Live({
           ) : null}
         </div>
 
-        <form
-          className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            setPending(true);
-            setError(null);
-            const result = await joinKeyword(keyword);
-            setPending(false);
-            if (result?.error) setError(result.error);
-            else setKeyword("");
-          }}
-        >
-          <input
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            disabled={!disputeOpen || pending || Boolean(myWaiting)}
-            placeholder={reading ? "A palavra abre quando a leitura acabar" : "Palavra-chave"}
-            className="h-12 min-w-0 w-full flex-1 rounded-full border border-black/10 px-4 outline-none ring-[#9c4a32] focus:ring-2 disabled:bg-[#f3eee8]"
-          />
+        {drop.claimMode === "button" ? (
           <button
-            type="submit"
-            disabled={!disputeOpen || pending || !keyword.trim() || Boolean(myWaiting)}
-            className="h-12 w-full shrink-0 rounded-full bg-[#9c4a32] px-6 font-medium text-white disabled:opacity-40 sm:w-auto"
+            type="button"
+            disabled={!disputeOpen || pending || Boolean(myWaiting)}
+            onClick={async () => {
+              setPending(true);
+              setError(null);
+              const result = await joinKeyword("");
+              setPending(false);
+              if (result?.error) setError(result.error);
+            }}
+            className="mt-5 h-12 w-full rounded-full bg-[#9c4a32] font-medium text-white disabled:opacity-40"
           >
-            {myWaiting ? "Na fila" : "Enviar"}
+            {myWaiting ? "Na fila" : reading ? "Quero abre depois da leitura" : "Quero"}
           </button>
-        </form>
+        ) : (
+          <form
+            className="mt-5 space-y-3"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setPending(true);
+              setError(null);
+              const result = await joinKeyword(keyword);
+              setPending(false);
+              if (result?.error) setError(result.error);
+              else setKeyword("");
+            }}
+          >
+            {disputeOpen && piece.keyword ? (
+              <p className="text-sm text-[#5c534c]">
+                A palavra-chave é:{" "}
+                <span className="font-serif text-3xl text-[#241c18]">{piece.keyword}</span>
+              </p>
+            ) : (
+              <p className="text-sm text-[#5c534c]">
+                {reading
+                  ? "A palavra-chave aparece quando a disputa começar."
+                  : "A palavra-chave aparece na disputa desta peça."}
+              </p>
+            )}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <input
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                disabled={!disputeOpen || pending || Boolean(myWaiting)}
+                placeholder="Escreva a palavra-chave"
+                aria-label="Palavra-chave"
+                className="h-12 min-w-0 w-full flex-1 rounded-full border border-black/10 px-4 outline-none ring-[#9c4a32] focus:ring-2 disabled:bg-[#f3eee8]"
+              />
+              <button
+                type="submit"
+                disabled={!disputeOpen || pending || !keyword.trim() || Boolean(myWaiting)}
+                className="h-12 w-full shrink-0 rounded-full bg-[#9c4a32] px-6 font-medium text-white disabled:opacity-40 sm:w-auto"
+              >
+                {myWaiting ? "Na fila" : "Enviar"}
+              </button>
+            </div>
+          </form>
+        )}
         {error ? <p className="mt-3 text-sm text-[#9c4a32]">{error}</p> : null}
         {myWaiting ? (
           <p className="mt-4 rounded-2xl bg-[#f6efe4] px-3 py-2 text-sm">

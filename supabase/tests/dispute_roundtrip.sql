@@ -1,19 +1,24 @@
 do $$
 declare
-  drop_id bigint;
+  chosen_drop bigint;
   person_id bigint;
   entry_id bigint;
   wrong_accepted boolean := false;
 begin
-  select id into drop_id from public.drops order by id limit 1;
+  select id into chosen_drop from public.drops order by id limit 1;
 
   update public.drops
   set status = 'live',
       phase = 'dispute',
+      claim_mode = 'keyword',
       current_position = 1,
       starts_at = now(),
       phase_ends_at = now() + interval '2 minutes'
-  where id = drop_id;
+  where id = chosen_drop;
+
+  update public.pieces as piece
+  set keyword = 'laco'
+  where piece.drop_id = chosen_drop and piece.position = 1;
 
   insert into public.participants (name, whatsapp)
   values ('Helena teste', '11988887777')
@@ -47,14 +52,14 @@ begin
     raise exception 'desistencia nao ficou no historico';
   end if;
 
-  perform public.demo_reset(drop_id);
+  perform public.demo_reset(chosen_drop);
   delete from public.participants where id = person_id;
 
   if exists (select 1 from public.queue_entries) then
     raise exception 'reset nao limpou a fila';
   end if;
 
-  if (select status from public.drops where id = drop_id) <> 'scheduled' then
+  if (select status from public.drops where id = chosen_drop) <> 'scheduled' then
     raise exception 'reset nao devolveu o drop para agendado';
   end if;
 

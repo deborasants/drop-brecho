@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createNextDrop, saveDrop, startDrop } from "@/app/actions";
+import { ClaimModeField } from "@/components/claim-mode-field";
 import type { ActiveDrop } from "@/lib/drop-data";
 
 function localInput(iso: string) {
@@ -42,10 +43,7 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
         <span className="text-sm">Título</span>
         <input name="title" defaultValue={drop.title} className={field} />
       </label>
-      <label className="space-y-1">
-        <span className="text-sm">Palavra-chave no lugar do botão Quero</span>
-        <input name="keyword" defaultValue={drop.keyword} className={field} />
-      </label>
+      <ClaimModeField key={`${drop.id}-${drop.claimMode}`} defaultValue={drop.claimMode} />
       <label className="space-y-1">
         <span className="text-sm">Link do grupo de WhatsApp</span>
         <input name="whatsappGroupUrl" defaultValue={drop.whatsappGroupUrl} className={field} />
