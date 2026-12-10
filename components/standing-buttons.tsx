@@ -34,7 +34,7 @@ export function StandingButtons({
             if (!result?.error) setCurrent(option.value);
           }}
           className={`h-9 rounded-full px-3 text-sm ${
-            current === option.value ? "bg-[#1f1a17] text-white" : "border border-black/10"
+            current === option.value ? "bg-shop-ink text-white" : "border border-black/10"
           }`}
         >
           {option.label}

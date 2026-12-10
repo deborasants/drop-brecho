@@ -7,8 +7,8 @@ export function AdminPageHeader({
 }) {
   return (
     <div>
-      <h1 className="font-serif text-4xl text-[#241c18]">{title}</h1>
-      {description ? <p className="mt-2 text-[#5c534c]">{description}</p> : null}
+      <h1 className="font-serif text-4xl text-shop-ink">{title}</h1>
+      {description ? <p className="mt-2 text-shop-muted">{description}</p> : null}
     </div>
   );
 }

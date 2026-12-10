@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createNextDrop, saveDrop, startDrop } from "@/app/actions";
+import { saveDrop, startDrop } from "@/app/actions";
+import { ClaimModeField } from "@/components/claim-mode-field";
 import type { ActiveDrop } from "@/lib/drop-data";
 
 function localInput(iso: string) {
@@ -12,7 +13,7 @@ function localInput(iso: string) {
 }
 
 const field =
-  "h-11 w-full rounded-2xl border border-black/10 bg-white px-3 outline-none ring-[#9c4a32] focus:ring-2";
+  "h-11 w-full rounded-2xl border border-black/10 bg-white px-3 outline-none ring-shop-accent focus:ring-2";
 
 export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
   const router = useRouter();
@@ -42,17 +43,14 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
         <span className="text-sm">Título</span>
         <input name="title" defaultValue={drop.title} className={field} />
       </label>
-      <label className="space-y-1">
-        <span className="text-sm">Palavra-chave no lugar do botão Quero</span>
-        <input name="keyword" defaultValue={drop.keyword} className={field} />
-      </label>
+      <ClaimModeField key={`${drop.id}-${drop.claimMode}`} defaultValue={drop.claimMode} />
       <label className="space-y-1">
         <span className="text-sm">Link do grupo de WhatsApp</span>
         <input name="whatsappGroupUrl" defaultValue={drop.whatsappGroupUrl} className={field} />
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1">
-          <span className="text-sm">Preparativos (segundos)</span>
+          <span className="text-sm">Contagem regressiva (segundos)</span>
           <input
             name="prepSeconds"
             type="number"
@@ -92,13 +90,13 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
           className={field}
         />
       </label>
-      {error ? <p className="text-sm text-[#9c4a32]">{error}</p> : null}
+      {error ? <p className="text-sm text-shop-accent">{error}</p> : null}
       {saved ? <p className="text-sm text-[#3d5c45]">Salvo.</p> : null}
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
           disabled={pending}
-          className="h-11 rounded-full bg-[#1f1a17] px-5 text-white disabled:opacity-60"
+          className="h-11 rounded-full bg-shop-ink px-5 text-white disabled:opacity-60"
         >
           Salvar
         </button>
@@ -106,7 +104,7 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
           <button
             type="button"
             disabled={pending}
-            className="h-11 rounded-full bg-[#9c4a32] px-5 text-white disabled:opacity-60"
+            className="h-11 rounded-full bg-shop-accent px-5 text-white disabled:opacity-60"
             onClick={async () => {
               setPending(true);
               const result = await startDrop(drop.id);
@@ -118,22 +116,6 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
             Começar drop
           </button>
         ) : null}
-        <button
-          type="button"
-          disabled={pending}
-          className="h-11 rounded-full border border-black/10 px-5 disabled:opacity-60"
-          onClick={async () => {
-            setPending(true);
-            try {
-              await createNextDrop();
-            } catch {
-              // redirect throws in next navigation
-            }
-            setPending(false);
-          }}
-        >
-          Abrir drop da próxima semana
-        </button>
       </div>
     </form>
   );

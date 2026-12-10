@@ -51,6 +51,13 @@ export default {
           "4": "hsl(var(--chart-4))",
           "5": "hsl(var(--chart-5))",
         },
+        shop: {
+          accent: "var(--shop-accent)",
+          ink: "var(--shop-ink)",
+          paper: "var(--shop-paper)",
+          muted: "var(--shop-muted)",
+          wash: "var(--shop-wash)",
+        },
       },
       fontFamily: {
         sans: ["var(--font-outfit)", "ui-sans-serif", "system-ui", "sans-serif"],

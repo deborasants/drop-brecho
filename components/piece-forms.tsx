@@ -1,37 +1,205 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { deletePiece, movePiece, savePiece } from "@/app/actions";
+import { addPiecePhoto, deletePiece, movePiece, savePiece } from "@/app/actions";
+import { PieceView, type PieceViewPhoto } from "@/components/piece-view";
 import type { Piece } from "@/lib/drop-data";
 
 const field =
-  "h-11 w-full rounded-2xl border border-black/10 bg-white px-3 outline-none ring-[#9c4a32] focus:ring-2";
+  "h-11 w-full rounded-2xl border border-black/10 bg-white px-3 outline-none ring-shop-accent focus:ring-2";
+
+type DraftPhoto = { id: string; file: File; url: string };
+
+function PhotoPicker({
+  drafts,
+  onAdd,
+  onRemove,
+}: {
+  drafts: DraftPhoto[];
+  onAdd: (files: File[]) => void;
+  onRemove: (id: string) => void;
+}) {
+  return (
+    <div className="space-y-2 sm:col-span-2">
+      <span className="text-sm">Fotos</span>
+      <label className="block">
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          multiple
+          className="block w-full text-sm text-shop-muted file:mr-3 file:rounded-full file:border-0 file:bg-shop-ink file:px-4 file:py-2 file:text-sm file:text-white"
+          onChange={(event) => {
+            const picked = [...(event.target.files ?? [])];
+            if (picked.length) onAdd(picked);
+            event.target.value = "";
+          }}
+        />
+      </label>
+      <p className="text-xs text-shop-muted">
+        Tamanho ideal: 800 × 1000 px, proporção 4:5. Escolha várias de uma vez ou adicione uma por vez.
+      </p>
+      {drafts.length > 0 ? (
+        <ul className="flex flex-wrap gap-2">
+          {drafts.map((photo, index) => (
+            <li key={photo.id} className="space-y-1">
+              <img src={photo.url} alt="" className="h-24 w-[4.8rem] rounded-xl object-cover" />
+              <button
+                type="button"
+                onClick={() => onRemove(photo.id)}
+                className="block text-xs text-shop-muted underline"
+              >
+                Tirar {index + 1}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function useDraftPhotos() {
+  const [drafts, setDrafts] = useState<DraftPhoto[]>([]);
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+
+  useEffect(() => {
+    return () => {
+      for (const photo of draftsRef.current) URL.revokeObjectURL(photo.url);
+    };
+  }, []);
+
+  function add(files: File[]) {
+    const next = files.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      url: URL.createObjectURL(file),
+    }));
+    setDrafts((current) => [...current, ...next]);
+  }
+
+  function remove(id: string) {
+    setDrafts((current) => {
+      const found = current.find((photo) => photo.id === id);
+      if (found) URL.revokeObjectURL(found.url);
+      return current.filter((photo) => photo.id !== id);
+    });
+  }
+
+  function clear() {
+    for (const photo of draftsRef.current) URL.revokeObjectURL(photo.url);
+    setDrafts([]);
+  }
+
+  return { drafts, add, remove, clear };
+}
+
+function PiecePreview({
+  open,
+  onClose,
+  name,
+  price,
+  size,
+  measurements,
+  photos,
+}: {
+  open: boolean;
+  onClose: () => void;
+  name: string;
+  price: number;
+  size: string;
+  measurements: string;
+  photos: PieceViewPhoto[];
+}) {
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-label="Prévia da peça"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[28px] bg-shop-paper p-4 shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <p className="text-sm text-shop-muted">Prévia</p>
+          <button type="button" onClick={onClose} className="text-sm underline">
+            Fechar
+          </button>
+        </div>
+        <PieceView name={name} price={price} size={size} measurements={measurements} photos={photos} />
+      </div>
+    </div>
+  );
+}
+
+function readPiece(form: HTMLFormElement, photos: PieceViewPhoto[]) {
+  const data = new FormData(form);
+  return {
+    name: String(data.get("name") ?? "").trim(),
+    price: Number(String(data.get("price") ?? "").replace(",", ".")),
+    size: String(data.get("size") ?? "").trim(),
+    measurements: String(data.get("measurements") ?? "").trim(),
+    photos,
+  };
+}
+
+async function uploadDrafts(pieceId: number, dropId: number, drafts: DraftPhoto[]) {
+  for (const photo of drafts) {
+    const body = new FormData();
+    body.set("photo", photo.file);
+    const result = await addPiecePhoto(pieceId, dropId, body);
+    if (result?.error) return result.error;
+  }
+  return null;
+}
 
 export function AddPieceForm({ dropId }: { dropId: number }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const { drafts, add, remove, clear } = useDraftPhotos();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [preview, setPreview] = useState<ReturnType<typeof readPiece> | null>(null);
 
   return (
     <form
+      ref={formRef}
       className="grid gap-3 rounded-[24px] border border-dashed border-black/15 bg-white p-5"
       onSubmit={async (event) => {
         event.preventDefault();
-        setPending(true);
         const form = event.currentTarget;
-        const result = await savePiece(new FormData(form));
-        setPending(false);
-        if (result?.error) setError(result.error);
-        else {
+        setPending(true);
+        try {
+          const result = await savePiece(new FormData(form));
+          const pieceId = result && "pieceId" in result ? result.pieceId : null;
+          if (result?.error || !pieceId) {
+            setError(result?.error ?? "Não consegui criar a peça.");
+            return;
+          }
+          const photoError = await uploadDrafts(pieceId, dropId, drafts);
+          if (photoError) {
+            setError(photoError);
+            router.refresh();
+            return;
+          }
           setError(null);
           form.reset();
+          clear();
           router.refresh();
+        } catch {
+          setError("Não consegui enviar as fotos. Cada uma pode ter no máximo 5 MB.");
+        } finally {
+          setPending(false);
         }
       }}
     >
       <input type="hidden" name="dropId" value={dropId} />
-      <p className="text-xs uppercase tracking-[0.14em] text-[#9c4a32]">Adicionar peça</p>
+      <p className="text-xs uppercase tracking-[0.14em] text-shop-accent">Adicionar peça</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 sm:col-span-2">
           <span className="text-sm">Nome</span>
@@ -49,23 +217,49 @@ export function AddPieceForm({ dropId }: { dropId: number }) {
           <span className="text-sm">Medidas</span>
           <input name="measurements" required className={field} placeholder="Busto 90 · Cintura 74" />
         </label>
+        <PhotoPicker drafts={drafts} onAdd={add} onRemove={remove} />
       </div>
-      {error ? <p className="text-sm text-[#9c4a32]">{error}</p> : null}
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-11 rounded-full bg-[#1f1a17] px-5 text-white disabled:opacity-60"
-      >
-        Salvar peça
-      </button>
+      {error ? <p className="text-sm text-shop-accent">{error}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={pending}
+          className="h-11 rounded-full bg-shop-ink px-5 text-white disabled:opacity-60"
+        >
+          {pending ? "Salvando…" : "Salvar peça"}
+        </button>
+        <button
+          type="button"
+          className="h-11 rounded-full border border-black/10 px-5 text-sm"
+          onClick={() => {
+            if (!formRef.current) return;
+            setPreview(
+              readPiece(
+                formRef.current,
+                drafts.map((photo) => ({ src: photo.url, alt: photo.file.name })),
+              ),
+            );
+          }}
+        >
+          Prévia
+        </button>
+      </div>
+      {preview ? <PiecePreview open onClose={() => setPreview(null)} {...preview} /> : null}
     </form>
   );
 }
 
 export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const { drafts, add, remove, clear } = useDraftPhotos();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [preview, setPreview] = useState<ReturnType<typeof readPiece> | null>(null);
+
+  const savedPhotos = piece.photos.flatMap((photo) =>
+    photo.url ? [{ src: photo.url, alt: photo.alt }] : [],
+  );
 
   async function run(action: () => Promise<{ error: string | null }>) {
     setPending(true);
@@ -80,10 +274,30 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
 
   return (
     <form
+      ref={formRef}
       className="grid gap-3"
       onSubmit={async (event) => {
         event.preventDefault();
-        await run(() => savePiece(new FormData(event.currentTarget)));
+        setPending(true);
+        try {
+          const result = await savePiece(new FormData(event.currentTarget));
+          if (result?.error) {
+            setError(result.error);
+            return;
+          }
+          const photoError = await uploadDrafts(piece.id, dropId, drafts);
+          if (photoError) {
+            setError(photoError);
+            return;
+          }
+          setError(null);
+          clear();
+          router.refresh();
+        } catch {
+          setError("Não consegui enviar as fotos. Cada uma pode ter no máximo 5 MB.");
+        } finally {
+          setPending(false);
+        }
       }}
     >
       <input type="hidden" name="dropId" value={dropId} />
@@ -105,15 +319,43 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
           <span className="text-sm">Medidas</span>
           <input name="measurements" required defaultValue={piece.measurements} className={field} />
         </label>
+        <PhotoPicker drafts={drafts} onAdd={add} onRemove={remove} />
       </div>
-      {error ? <p className="text-sm text-[#9c4a32]">{error}</p> : null}
+      {savedPhotos.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {savedPhotos.map((photo) => (
+            <img
+              key={photo.src}
+              src={photo.src}
+              alt={photo.alt}
+              className="h-24 w-[4.8rem] rounded-xl object-cover"
+            />
+          ))}
+        </div>
+      ) : null}
+      {error ? <p className="text-sm text-shop-accent">{error}</p> : null}
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
           disabled={pending}
-          className="h-10 rounded-full bg-[#1f1a17] px-4 text-sm text-white disabled:opacity-60"
+          className="h-10 rounded-full bg-shop-ink px-4 text-sm text-white disabled:opacity-60"
         >
-          Atualizar
+          {pending ? "Salvando…" : "Atualizar"}
+        </button>
+        <button
+          type="button"
+          className="h-10 rounded-full border border-black/10 px-4 text-sm"
+          onClick={() => {
+            if (!formRef.current) return;
+            setPreview(
+              readPiece(formRef.current, [
+                ...savedPhotos,
+                ...drafts.map((photo) => ({ src: photo.url, alt: photo.file.name })),
+              ]),
+            );
+          }}
+        >
+          Prévia
         </button>
         <button
           type="button"
@@ -134,12 +376,13 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
         <button
           type="button"
           disabled={pending}
-          className="h-10 rounded-full border border-[#9c4a32]/40 px-4 text-sm text-[#9c4a32] disabled:opacity-60"
+          className="h-10 rounded-full border border-shop-accent px-4 text-sm text-shop-accent disabled:opacity-60"
           onClick={() => run(() => deletePiece(piece.id, dropId))}
         >
           Remover
         </button>
       </div>
+      {preview ? <PiecePreview open onClose={() => setPreview(null)} {...preview} /> : null}
     </form>
   );
 }

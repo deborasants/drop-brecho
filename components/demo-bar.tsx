@@ -19,7 +19,7 @@ export function DemoBar({ dropId }: { dropId: number }) {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-[#1f1a17] text-[#f6f1ea]">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-black/10 bg-shop-ink text-shop-paper">
       <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-2 px-3 py-2 text-sm">
         <span className="mr-1 font-medium tracking-wide">Demo</span>
         <button
@@ -34,7 +34,7 @@ export function DemoBar({ dropId }: { dropId: number }) {
           type="button"
           disabled={pending}
           onClick={() => run(goLive)}
-          className="rounded-full bg-[#9c4a32] px-3 py-1 hover:bg-[#b15a3e] disabled:opacity-50"
+          className="rounded-full bg-shop-accent px-3 py-1 hover:brightness-110 disabled:opacity-50"
         >
           Ir ao Drop
         </button>

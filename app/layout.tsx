@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Outfit } from "next/font/google";
+import { getShop, shopColors } from "@/lib/shop";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -22,14 +23,19 @@ const fraunces = Fraunces({
   subsets: ["latin"],
 });
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const shop = await getShop();
+
   return (
     <html lang="pt-BR">
-      <body className={`${outfit.variable} ${fraunces.variable} bg-[#f6f1ea] font-sans text-[#241c18] antialiased`}>
+      <body
+        style={shopColors(shop)}
+        className={`${outfit.variable} ${fraunces.variable} bg-shop-paper font-sans text-shop-ink antialiased`}
+      >
         {children}
       </body>
     </html>

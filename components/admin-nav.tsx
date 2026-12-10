@@ -1,54 +1,48 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Settings } from "lucide-react";
 import { signOutAdmin } from "@/app/actions";
+import { ShopLogo } from "@/components/shop-logo";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
-const links = [
-  { href: "/admin", label: "Drop" },
-  { href: "/admin/fila", label: "Fila" },
-  { href: "/admin/pessoas", label: "Pessoas" },
-  { href: "/admin/relatorios", label: "Relatórios" },
-];
-
-export function AdminNav() {
-  const pathname = usePathname();
-
+export function AdminNav({ logoUrl }: { logoUrl: string | null }) {
   return (
     <header className="border-b border-black/10">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-4 px-5 py-4">
-        <Link href="/admin" className="font-serif text-2xl text-[#241c18]">
+      <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-4">
+        <Link href="/admin" className="flex min-w-0 items-center gap-3 font-serif text-2xl text-shop-ink">
+          <ShopLogo src={logoUrl} className="h-9 w-auto max-w-[7rem] object-contain" />
           Loja
         </Link>
-        <nav className="flex flex-wrap gap-3 text-sm">
-          {links.map((link) => {
-            const active =
-              link.href === "/admin"
-                ? pathname === "/admin"
-                : pathname === link.href || pathname.startsWith(`${link.href}/`);
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={
-                  active
-                    ? "font-medium text-[#241c18] underline underline-offset-4"
-                    : "text-[#5c534c] underline-offset-4 hover:underline"
-                }
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Ações"
+            className="ml-auto inline-flex size-10 items-center justify-center rounded-full border border-black/10 text-shop-ink outline-none"
+          >
+            <Settings className="size-5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="min-w-44 rounded-2xl border-black/10 bg-white p-1 text-shop-ink">
+            <DropdownMenuItem asChild className="rounded-xl px-3 py-2 focus:bg-shop-paper">
+              <Link href="/admin/brecho">Editar brechó</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="rounded-xl px-3 py-2 focus:bg-shop-paper">
+              <Link href="/">Ir para menu</Link>
+            </DropdownMenuItem>
+            <form action={signOutAdmin}>
+              <button
+                type="submit"
+                className="flex w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-shop-paper"
               >
-                {link.label}
-              </Link>
-            );
-          })}
-          <Link href="/" className="text-[#5c534c]">
-            Ver sala
-          </Link>
-        </nav>
-        <form action={signOutAdmin} className="ml-auto">
-          <button type="submit" className="text-sm text-[#5c534c] underline">
-            Sair
-          </button>
-        </form>
+                Logout
+              </button>
+            </form>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

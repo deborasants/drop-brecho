@@ -4,6 +4,11 @@
 
 @layer base {
   :root {
+    --shop-accent: #9c4a32;
+    --shop-ink: #241c18;
+    --shop-paper: #f6f1ea;
+    --shop-muted: color-mix(in srgb, var(--shop-ink) 55%, var(--shop-paper));
+    --shop-wash: color-mix(in srgb, var(--shop-ink) 8%, var(--shop-paper));
     --background: 36 33% 95%;
     --foreground: 20 14% 12%;
     --card: 36 45% 98%;

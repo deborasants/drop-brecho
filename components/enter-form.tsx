@@ -28,7 +28,7 @@ export function EnterForm() {
           required
           minLength={2}
           autoComplete="name"
-          className="h-12 w-full rounded-2xl border border-black/10 bg-white px-4 outline-none ring-[#9c4a32] focus:ring-2"
+          className="h-12 w-full rounded-2xl border border-black/10 bg-white px-4 outline-none ring-shop-accent focus:ring-2"
           placeholder="Como te chamamos"
         />
       </label>
@@ -39,15 +39,15 @@ export function EnterForm() {
           required
           inputMode="tel"
           autoComplete="tel"
-          className="h-12 w-full rounded-2xl border border-black/10 bg-white px-4 outline-none ring-[#9c4a32] focus:ring-2"
+          className="h-12 w-full rounded-2xl border border-black/10 bg-white px-4 outline-none ring-shop-accent focus:ring-2"
           placeholder="11 99999-0000"
         />
       </label>
-      {error ? <p className="text-sm text-[#9c4a32]">{error}</p> : null}
+      {error ? <p className="text-sm text-shop-accent">{error}</p> : null}
       <button
         type="submit"
         disabled={pending}
-        className="h-12 w-full rounded-full bg-[#9c4a32] font-medium text-white disabled:opacity-60"
+        className="h-12 w-full rounded-full bg-shop-accent font-medium text-white disabled:opacity-60"
       >
         {pending ? "Entrando…" : "Entrar na sala"}
       </button>

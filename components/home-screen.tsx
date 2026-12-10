@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { EnterForm } from "@/components/enter-form";
+import { ShopLogo } from "@/components/shop-logo";
 import type { DropStatus } from "@/lib/drop-data";
 import { isEntryOpen } from "@/lib/entry-window";
 import { formatWhen } from "@/lib/format";
@@ -19,9 +20,11 @@ type HomeDrop = {
 export function HomeScreen({
   drop,
   participantId,
+  logoUrl,
 }: {
   drop: HomeDrop | null;
   participantId: number | null;
+  logoUrl: string | null;
 }) {
   const router = useRouter();
   const open = drop ? isEntryOpen(drop) : false;
@@ -34,24 +37,25 @@ export function HomeScreen({
 
   if (open && participantId) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-lg items-center justify-center px-5 py-8 text-[#241c18]">
-        <p className="text-[#5c534c]">Abrindo a sala…</p>
+      <main className="mx-auto flex min-h-screen w-full max-w-lg items-center justify-center px-5 py-8 text-shop-ink">
+        <p className="text-shop-muted">Abrindo a sala…</p>
       </main>
     );
   }
 
   if (open) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-8 text-[#241c18]">
-        <p className="text-xs uppercase tracking-[0.16em] text-[#9c4a32]">Venda ao vivo</p>
+      <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-8 text-shop-ink">
+        <ShopLogo src={logoUrl} className="mb-8 h-14 w-auto max-w-[12rem] object-contain" />
+        <p className="text-xs uppercase tracking-[0.16em] text-shop-accent">Venda ao vivo</p>
         <h1 className="mt-3 font-serif text-5xl">Sua entrada</h1>
-        <p className="mt-3 text-[#5c534c]">
+        <p className="mt-3 text-shop-muted">
           Sem senha. O nome aparece na fila e o WhatsApp só é usado pela loja para fechar a venda.
         </p>
         <div className="mt-8">
           <EnterForm />
         </div>
-        <Link href="/admin" className="mt-6 block text-center text-sm text-[#5c534c] underline">
+        <Link href="/admin" className="mt-6 block text-center text-sm text-shop-muted underline">
           Área da loja
         </Link>
       </main>
@@ -59,13 +63,14 @@ export function HomeScreen({
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-8 text-[#241c18]">
+    <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-8 text-shop-ink">
+      <ShopLogo src={logoUrl} className="mb-8 h-14 w-auto max-w-[12rem] object-contain" />
       <section className="rounded-[28px] border border-black/10 bg-white p-5 shadow-sm">
-        <p className="text-xs uppercase tracking-[0.16em] text-[#9c4a32]">Próximo drop</p>
+        <p className="text-xs uppercase tracking-[0.16em] text-shop-accent">Próximo drop</p>
         <h2 className="mt-2 font-serif text-3xl capitalize">
           {drop ? formatWhen(drop.scheduledFor) : "Data a definir"}
         </h2>
-        <p className="mt-2 text-[#5c534c]">{drop?.title}</p>
+        <p className="mt-2 text-shop-muted">{drop?.title}</p>
         {drop ? (
           <a
             href={drop.whatsappGroupUrl}
@@ -78,7 +83,7 @@ export function HomeScreen({
         ) : null}
       </section>
 
-      <Link href="/admin" className="mt-6 block text-center text-sm text-[#5c534c] underline">
+      <Link href="/admin" className="mt-6 block text-center text-sm text-shop-muted underline">
         Área da loja
       </Link>
     </main>
