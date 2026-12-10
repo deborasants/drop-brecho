@@ -119,6 +119,34 @@ export async function resetDrop(dropId: number) {
   return demo("demo_reset", dropId);
 }
 
+function loginFailureMessage(status: number | null) {
+  if (status === 400 || status === 401) return "E-mail ou senha não conferem.";
+  if (status && status !== 200) return `Não foi possível entrar (status ${status}).`;
+  return "Não foi possível entrar. Tente de novo.";
+}
+
+export async function signInAdmin(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  const status =
+    error && typeof error === "object" && "status" in error && typeof error.status === "number"
+      ? error.status
+      : null;
+
+  if (!error && data.session && data.user?.app_metadata?.role === "admin") {
+    redirect("/admin");
+  }
+
+  if (!error && data.user) {
+    await supabase.auth.signOut();
+    redirect(`/admin/login?erro=${encodeURIComponent("Esta conta não é da loja.")}`);
+  }
+
+  redirect(`/admin/login?erro=${encodeURIComponent(loginFailureMessage(status))}`);
+}
+
 export async function requireAdmin() {
   const supabase = await createClient();
   const {
