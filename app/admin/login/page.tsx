@@ -15,9 +15,7 @@ export default async function AdminLoginPage({
         Drop Brechó
       </Link>
       <h1 className="mt-3 font-serif text-5xl">Área da loja</h1>
-      <p className="mt-3 text-shop-muted">
-        Acesso local de demonstração: admin@dropbrecho.local / brecho-local
-      </p>
+      <p className="mt-3 text-shop-muted">Entre com o e-mail e a senha da loja.</p>
       <div className="mt-8">
         <AdminLoginForm error={error} />
       </div>

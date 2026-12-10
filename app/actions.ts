@@ -98,27 +98,6 @@ export async function withdraw(entryId: number) {
   return ok();
 }
 
-async function demo(fn: "demo_release_countdown" | "demo_go_live" | "demo_reset", dropId: number) {
-  const { error } = await createServiceClient().rpc(fn, { p_drop_id: dropId });
-  if (error) return fail(error.message);
-  revalidatePath("/");
-  revalidatePath("/sala");
-  revalidatePath("/admin");
-  return ok();
-}
-
-export async function releaseCountdown(dropId: number) {
-  return demo("demo_release_countdown", dropId);
-}
-
-export async function goLive(dropId: number) {
-  return demo("demo_go_live", dropId);
-}
-
-export async function resetDrop(dropId: number) {
-  return demo("demo_reset", dropId);
-}
-
 function loginFailureMessage(status: number | null) {
   if (status === 400 || status === 401) return "E-mail ou senha não conferem.";
   if (status && status !== 200) return `Não foi possível entrar (status ${status}).`;

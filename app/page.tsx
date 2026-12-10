@@ -29,7 +29,7 @@ export default async function Home() {
   }
 
   return (
-    <LojaShell dropId={drop?.id}>
+    <LojaShell>
       <HomeScreen
         drop={
           drop

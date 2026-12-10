@@ -52,7 +52,18 @@ begin
     raise exception 'desistencia nao ficou no historico';
   end if;
 
-  perform public.demo_reset(chosen_drop);
+  delete from public.attendances where drop_id = chosen_drop;
+  delete from public.sales where drop_id = chosen_drop;
+  delete from public.queue_entries
+  where piece_id in (select id from public.pieces where drop_id = chosen_drop);
+
+  update public.drops
+  set status = 'scheduled',
+      phase = 'waiting',
+      current_position = 1,
+      phase_ends_at = null,
+      starts_at = scheduled_for
+  where id = chosen_drop;
   delete from public.participants where id = person_id;
 
   if exists (select 1 from public.queue_entries) then

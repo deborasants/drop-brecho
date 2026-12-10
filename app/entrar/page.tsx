@@ -1,14 +1,10 @@
 import Link from "next/link";
 import { EnterForm } from "@/components/enter-form";
 import { LojaShell } from "@/components/loja-shell";
-import { getActiveDrop } from "@/lib/drop-data";
-import { hasEnvVars } from "@/lib/utils";
 
-export default async function EntrarPage() {
-  const drop = hasEnvVars ? await getActiveDrop() : null;
-
+export default function EntrarPage() {
   return (
-    <LojaShell dropId={drop?.id}>
+    <LojaShell>
       <main className="mx-auto w-full max-w-lg px-5 py-8">
         <Link href="/" className="text-sm uppercase tracking-[0.18em]">
           Drop Brechó

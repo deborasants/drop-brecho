@@ -16,7 +16,7 @@ export function AdminDropList({
   }
 
   const columns =
-    "sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.45fr)_8.5rem_14rem] sm:items-center sm:gap-x-3";
+    "sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.45fr)_8.5rem_16rem] sm:items-center sm:gap-x-3";
 
   return (
     <AdminCard className="overflow-hidden p-0">
@@ -40,10 +40,10 @@ export function AdminDropList({
             <div className="flex items-center justify-end gap-2">
               {drop.status === "scheduled" ? <StartDropButton dropId={drop.id} /> : null}
               <Link
-                href={hrefFor(drop.id)}
-                className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-shop-ink px-4 text-sm text-white"
+                href={drop.status === "ended" ? `/admin/fila/${drop.id}` : hrefFor(drop.id)}
+                className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-shop-ink px-4 text-sm text-white"
               >
-                Editar
+                {drop.status === "ended" ? "Fila de atendimento" : "Editar"}
               </Link>
             </div>
           </li>

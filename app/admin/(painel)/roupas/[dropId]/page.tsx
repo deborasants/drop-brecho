@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { AdminCard } from "@/components/admin-card";
 import { AdminPageHeader } from "@/components/admin-page-header";
 import { CallLink } from "@/components/call-link";
@@ -34,6 +34,7 @@ export default async function DropClothesPage({
   if (!Number.isFinite(dropId) || dropId <= 0) notFound();
 
   const drop = await getDropById(dropId);
+  if (drop?.status === "ended") redirect(`/admin/fila/${drop.id}`);
   if (!drop) {
     return (
       <div className="space-y-4">

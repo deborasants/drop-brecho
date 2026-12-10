@@ -10,12 +10,6 @@ export async function updateSession(request: NextRequest) {
   // If the env vars are not set, skip proxy check. You can remove this
   // once you setup the project.
   if (!hasEnvVars) {
-    const demo = request.nextUrl.searchParams.get("demo");
-    if (demo === "0") {
-      supabaseResponse.cookies.set("drop_demo", "0", { path: "/", sameSite: "lax" });
-    } else if (demo === "1") {
-      supabaseResponse.cookies.delete("drop_demo");
-    }
     return supabaseResponse;
   }
 
@@ -52,13 +46,6 @@ export async function updateSession(request: NextRequest) {
   // with the Supabase client, your users may be randomly logged out.
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
-
-  const demo = request.nextUrl.searchParams.get("demo");
-  if (demo === "0") {
-    supabaseResponse.cookies.set("drop_demo", "0", { path: "/", sameSite: "lax" });
-  } else if (demo === "1") {
-    supabaseResponse.cookies.delete("drop_demo");
-  }
 
   const path = request.nextUrl.pathname;
   if (path.startsWith("/admin") && !path.startsWith("/admin/login") && !user) {

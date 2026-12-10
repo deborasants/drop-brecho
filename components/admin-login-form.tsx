@@ -25,7 +25,7 @@ export function AdminLoginForm({ error }: { error?: string }) {
           name="email"
           type="email"
           required
-          defaultValue="admin@dropbrecho.local"
+          autoComplete="username"
           className="h-12 w-full rounded-2xl border border-black/10 bg-white px-4"
         />
       </label>
@@ -35,7 +35,7 @@ export function AdminLoginForm({ error }: { error?: string }) {
           name="password"
           type="password"
           required
-          defaultValue="brecho-local"
+          autoComplete="current-password"
           className="h-12 w-full rounded-2xl border border-black/10 bg-white px-4"
         />
       </label>

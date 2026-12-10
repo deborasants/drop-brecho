@@ -21,7 +21,7 @@ export default async function SalaPage() {
 
   if (me.standing === "blocked") {
     return (
-      <LojaShell dropId={drop.id}>
+      <LojaShell>
         <main className="mx-auto max-w-lg px-5 py-16">
           <h1 className="font-serif text-4xl">Lista negra</h1>
           <p className="mt-3 text-shop-muted">
@@ -35,7 +35,7 @@ export default async function SalaPage() {
   const roomDrop = concealKeywords(drop);
 
   return (
-    <LojaShell dropId={drop.id}>
+    <LojaShell>
       <Room drop={roomDrop} me={me} logoUrl={shop.logoUrl} />
     </LojaShell>
   );

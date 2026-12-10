@@ -32,8 +32,14 @@ export default async function PessoasPage() {
           {people.map((person) => (
             <li key={person.id}>
               <AdminCard>
-                <p className="font-medium text-shop-ink">{person.name}</p>
-                <p className="text-sm text-shop-muted">{formatWhatsapp(person.whatsapp)}</p>
+                <Link href={`/admin/pessoas/${person.id}`} className="font-medium text-shop-ink underline-offset-4 hover:underline">
+                  {person.name}
+                </Link>
+                <p className="text-sm text-shop-muted">
+                  <Link href={`/admin/pessoas/${person.id}`} className="underline-offset-4 hover:underline">
+                    {formatWhatsapp(person.whatsapp)}
+                  </Link>
+                </p>
                 <div className="mt-3">
                   <StandingButtons participantId={person.id} standing={person.standing as Standing} />
                 </div>
