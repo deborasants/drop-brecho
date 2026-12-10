@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AdminCard } from "@/components/admin-card";
 import { AdminPageHeader } from "@/components/admin-page-header";
 import { StandingButtons } from "@/components/standing-buttons";
@@ -15,21 +16,24 @@ export default async function PessoasPage() {
 
   return (
     <div className="space-y-6">
+      <Link href="/admin" className="text-sm text-shop-muted underline underline-offset-4">
+        ← Drops
+      </Link>
       <AdminPageHeader
         title="Pessoas"
         description="Prioridade reduzida entra atrás da fila normal. Lista negra não consegue disputar."
       />
       {people.length === 0 ? (
         <AdminCard>
-          <p className="text-sm text-[#5c534c]">Ninguém cadastrado ainda.</p>
+          <p className="text-sm text-shop-muted">Ninguém cadastrado ainda.</p>
         </AdminCard>
       ) : (
         <ul className="space-y-3">
           {people.map((person) => (
             <li key={person.id}>
               <AdminCard>
-                <p className="font-medium text-[#241c18]">{person.name}</p>
-                <p className="text-sm text-[#5c534c]">{formatWhatsapp(person.whatsapp)}</p>
+                <p className="font-medium text-shop-ink">{person.name}</p>
+                <p className="text-sm text-shop-muted">{formatWhatsapp(person.whatsapp)}</p>
                 <div className="mt-3">
                   <StandingButtons participantId={person.id} standing={person.standing as Standing} />
                 </div>

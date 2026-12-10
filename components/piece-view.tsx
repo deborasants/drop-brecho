@@ -1,0 +1,103 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { PieceArt } from "@/components/piece-art";
+import { formatBRL } from "@/lib/format";
+
+export type PieceViewPhoto = { src: string; alt: string };
+
+export function PieceView({
+  name,
+  price,
+  size,
+  measurements,
+  photos,
+  mockPosition,
+}: {
+  name: string;
+  price: number;
+  size: string;
+  measurements: string;
+  photos: PieceViewPhoto[];
+  mockPosition?: number;
+}) {
+  const real = photos.filter((photo) => photo.src);
+  const photoCount = real.length > 0 ? real.length : mockPosition ? 2 : 0;
+  const [frame, setFrame] = useState(1);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const key = real.map((photo) => photo.src).join("|");
+
+  useEffect(() => {
+    setFrame(1);
+  }, [key]);
+
+  const current = Math.min(frame, Math.max(photoCount, 1));
+
+  return (
+    <div className="space-y-4">
+      <figure className="overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-sm">
+        <div
+          className="relative aspect-[4/5] touch-pan-y bg-shop-wash"
+          onPointerDown={(event) => {
+            if (event.button !== 0 || photoCount < 2) return;
+            try {
+              event.currentTarget.setPointerCapture(event.pointerId);
+            } catch {
+              // O navegador recusa a captura se o ponteiro já foi solto.
+            }
+            swipe.current = { x: event.clientX, y: event.clientY };
+          }}
+          onPointerCancel={() => {
+            swipe.current = null;
+          }}
+          onPointerUp={(event) => {
+            const start = swipe.current;
+            swipe.current = null;
+            if (!start || photoCount < 2) return;
+            const dx = event.clientX - start.x;
+            const dy = event.clientY - start.y;
+            if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy)) return;
+            setFrame((value) => Math.min(photoCount, Math.max(1, value + (dx < 0 ? 1 : -1))));
+          }}
+        >
+          {photoCount === 0 ? (
+            <p className="flex h-full items-center justify-center text-sm text-shop-muted">Sem foto</p>
+          ) : (
+            <PieceArt
+              piece={mockPosition ?? 1}
+              frame={current}
+              label={real[current - 1]?.alt ?? name}
+              src={real[current - 1]?.src}
+            />
+          )}
+        </div>
+        {photoCount > 0 ? (
+          <figcaption className="flex items-center justify-between px-4 py-3 text-sm text-shop-muted">
+            <span>
+              Foto {current} de {photoCount}
+            </span>
+            <span className="flex gap-2">
+              {Array.from({ length: photoCount }, (_, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  aria-label={`Foto ${index + 1}`}
+                  onClick={() => setFrame(index + 1)}
+                  className={`h-2.5 w-2.5 rounded-full ${current === index + 1 ? "bg-shop-accent" : "bg-black/20"}`}
+                />
+              ))}
+            </span>
+          </figcaption>
+        ) : null}
+      </figure>
+
+      <div className="space-y-2">
+        <h2 className="font-serif text-3xl leading-tight">{name || "Peça"}</h2>
+        <p className="text-lg">
+          {Number.isFinite(price) ? formatBRL(price) : "Preço"} · tam. {size || "—"}
+        </p>
+        {measurements ? <p className="text-sm leading-relaxed text-shop-muted">{measurements}</p> : null}
+      </div>
+    </div>
+  );
+}

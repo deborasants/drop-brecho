@@ -15,7 +15,7 @@ export function ClaimModeField({ defaultValue }: { defaultValue: ClaimMode }) {
         {options.map((option) => (
           <label
             key={option.value}
-            className="cursor-pointer rounded-2xl border border-black/10 px-3 py-3 has-[:checked]:border-[#1f1a17] has-[:checked]:bg-[#1f1a17] has-[:checked]:text-white"
+            className="cursor-pointer rounded-2xl border border-black/10 px-3 py-3 has-[:checked]:border-shop-ink has-[:checked]:bg-shop-ink has-[:checked]:text-white"
           >
             <input
               type="radio"

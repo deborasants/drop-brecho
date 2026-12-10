@@ -13,17 +13,23 @@ export function PieceArt({
   piece,
   frame,
   label,
+  src,
 }: {
   piece: number;
   frame: number;
   label: string;
+  src?: string | null;
 }) {
+  if (src) {
+    return <img src={src} alt={label} className="h-full w-full object-cover" />;
+  }
+
   const photos = mockPhotos[((piece - 1) % 6) + 1];
-  const src = photos[Math.min(Math.max(frame, 1), 2) - 1];
+  const mock = photos[Math.min(Math.max(frame, 1), 2) - 1];
 
   return (
     <Image
-      src={src}
+      src={mock}
       alt={label}
       width={800}
       height={1000}

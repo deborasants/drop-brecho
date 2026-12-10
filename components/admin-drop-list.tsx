@@ -1,48 +1,53 @@
 import Link from "next/link";
 import { AdminCard } from "@/components/admin-card";
+import { StartDropButton } from "@/components/start-drop-button";
 import { dropStatusLabel, type DropSummary } from "@/lib/drop-data";
 import { formatWhen } from "@/lib/format";
 
 export function AdminDropList({
   drops,
   hrefFor,
-  selectedId,
 }: {
   drops: DropSummary[];
   hrefFor: (dropId: number) => string;
-  selectedId?: number | null;
 }) {
   if (drops.length === 0) {
-    return <AdminCard><p className="text-sm text-[#5c534c]">Nenhum drop ainda.</p></AdminCard>;
+    return null;
   }
+
+  const columns =
+    "sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.45fr)_8.5rem_14rem] sm:items-center sm:gap-x-3";
 
   return (
     <AdminCard className="overflow-hidden p-0">
-      <div className="hidden border-b border-black/10 px-4 py-3 text-xs uppercase tracking-[0.14em] text-[#5c534c] sm:grid sm:grid-cols-[1.2fr_1.4fr_0.7fr]">
+      <div
+        className={`hidden border-b border-black/10 px-4 py-3 text-xs uppercase tracking-[0.14em] text-shop-muted ${columns}`}
+      >
         <span>Drop</span>
         <span>Quando</span>
         <span>Estado</span>
+        <span className="sr-only">Ações</span>
       </div>
       <ul>
-        {drops.map((drop) => {
-          const selected = selectedId === drop.id;
-          return (
-            <li key={drop.id} className="border-b border-black/5 last:border-b-0">
+        {drops.map((drop) => (
+          <li
+            key={drop.id}
+            className={`flex flex-col gap-3 border-b border-black/5 px-4 py-3 last:border-b-0 ${columns}`}
+          >
+            <p className="font-medium text-shop-ink">{drop.title}</p>
+            <p className="text-sm capitalize text-shop-muted">{formatWhen(drop.scheduledFor)}</p>
+            <p className="text-sm text-shop-accent">{dropStatusLabel(drop.status)}</p>
+            <div className="flex items-center justify-end gap-2">
+              {drop.status === "scheduled" ? <StartDropButton dropId={drop.id} /> : null}
               <Link
                 href={hrefFor(drop.id)}
-                className={`block px-4 py-3 transition hover:bg-black/[0.03] sm:grid sm:grid-cols-[1.2fr_1.4fr_0.7fr] sm:items-center sm:gap-3 ${
-                  selected ? "bg-[#9c4a32]/[0.06]" : ""
-                }`}
+                className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-shop-ink px-4 text-sm text-white"
               >
-                <p className="font-medium text-[#241c18]">{drop.title}</p>
-                <p className="mt-1 text-sm capitalize text-[#5c534c] sm:mt-0">
-                  {formatWhen(drop.scheduledFor)}
-                </p>
-                <p className="mt-1 text-sm text-[#9c4a32] sm:mt-0">{dropStatusLabel(drop.status)}</p>
+                Editar
               </Link>
-            </li>
-          );
-        })}
+            </div>
+          </li>
+        ))}
       </ul>
     </AdminCard>
   );

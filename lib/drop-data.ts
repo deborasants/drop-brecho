@@ -13,7 +13,7 @@ export type Piece = {
   size: string;
   measurements: string;
   keyword: string | null;
-  photos: { position: number; alt: string }[];
+  photos: { position: number; alt: string; url: string | null }[];
 };
 
 export type QueueCard = {
@@ -148,22 +148,29 @@ export function rankQueue(
     });
 }
 
+function photoPublicUrl(path: string | null | undefined) {
+  if (!path || !process.env.NEXT_PUBLIC_SUPABASE_URL) return null;
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/pieces/${path}`;
+}
+
 async function loadPiecesAndQueue(dropId: number, myId: number | null) {
   const supabase = createServiceClient();
-  const withKeyword = await supabase
-    .from("pieces")
-    .select("id, position, name, price, size, measurements, keyword, piece_photos(position, alt)")
-    .eq("drop_id", dropId)
-    .order("position");
+  const rich =
+    "id, position, name, price, size, measurements, keyword, piece_photos(position, alt, storage_path)";
+  const withoutPath =
+    "id, position, name, price, size, measurements, keyword, piece_photos(position, alt)";
+  const withoutKeyword =
+    "id, position, name, price, size, measurements, piece_photos(position, alt)";
+  const withPath = await supabase.from("pieces").select(rich).eq("drop_id", dropId).order("position");
   const pieceQuery =
-    withKeyword.error && /keyword/i.test(withKeyword.error.message)
-      ? await supabase
-          .from("pieces")
-          .select("id, position, name, price, size, measurements, piece_photos(position, alt)")
-          .eq("drop_id", dropId)
-          .order("position")
-      : withKeyword;
-  const pieceRows = (pieceQuery.data ?? []) as Array<{
+    withPath.error && /storage_path/i.test(withPath.error.message)
+      ? await supabase.from("pieces").select(withoutPath).eq("drop_id", dropId).order("position")
+      : withPath;
+  const resolved =
+    pieceQuery.error && /keyword/i.test(pieceQuery.error.message)
+      ? await supabase.from("pieces").select(withoutKeyword).eq("drop_id", dropId).order("position")
+      : pieceQuery;
+  const pieceRows = ((resolved.data ?? []) as unknown) as Array<{
     id: number;
     position: number;
     name: string;
@@ -171,7 +178,7 @@ async function loadPiecesAndQueue(dropId: number, myId: number | null) {
     size: string;
     measurements: string;
     keyword?: string | null;
-    piece_photos: { position: number; alt: string }[] | null;
+    piece_photos: { position: number; alt: string; storage_path?: string | null }[] | null;
   }>;
 
   const pieces: Piece[] = pieceRows.map((piece) => {
@@ -185,7 +192,13 @@ async function loadPiecesAndQueue(dropId: number, myId: number | null) {
       size: piece.size,
       measurements: piece.measurements,
       keyword,
-      photos: [...photos].sort((a, b) => a.position - b.position),
+      photos: [...photos]
+        .sort((a, b) => a.position - b.position)
+        .map((photo) => ({
+          position: photo.position,
+          alt: photo.alt,
+          url: photoPublicUrl(photo.storage_path),
+        })),
     };
   });
 

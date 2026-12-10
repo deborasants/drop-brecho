@@ -84,14 +84,14 @@ export function AdminLoginForm() {
         />
       </label>
       {error ? (
-        <p role="alert" className="text-sm text-[#9c4a32]">
+        <p role="alert" className="text-sm text-shop-accent">
           {error}
         </p>
       ) : null}
       <button
         type="submit"
         disabled={pending}
-        className="h-12 w-full rounded-full bg-[#1f1a17] text-white disabled:opacity-60"
+        className="h-12 w-full rounded-full bg-shop-ink text-white disabled:opacity-60"
       >
         {pending ? "Entrando…" : "Entrar"}
       </button>

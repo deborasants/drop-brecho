@@ -10,6 +10,7 @@ import {
   writeParticipantCookie,
 } from "@/lib/session";
 import { pickKeyword, type ClaimMode } from "@/lib/keywords";
+import { parseShopColor } from "@/lib/shop";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -135,6 +136,59 @@ export async function signOutAdmin() {
   redirect("/admin/login");
 }
 
+const LOGO_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+};
+
+export async function saveShop(formData: FormData) {
+  await requireAdmin();
+  const accent = parseShopColor(String(formData.get("accent") ?? ""));
+  const ink = parseShopColor(String(formData.get("ink") ?? ""));
+  const paper = parseShopColor(String(formData.get("paper") ?? ""));
+  if (!accent || !ink || !paper) return fail("Escolha as três cores.");
+
+  const supabase = createServiceClient();
+  const { data: current } = await supabase.from("shop").select("logo_path").eq("id", 1).maybeSingle();
+  let logoPath = (current?.logo_path as string | null) ?? null;
+  const file = formData.get("logo");
+  const removeLogo = formData.get("removeLogo") === "1";
+
+  if (file instanceof File && file.size > 0) {
+    const extension = LOGO_TYPES[file.type];
+    if (!extension) return fail("A logo precisa ser PNG, JPG ou WebP.");
+    if (file.size > 2 * 1024 * 1024) return fail("A logo pode ter no máximo 2 MB.");
+    const nextPath = `logo.${extension}`;
+    const { error: uploadError } = await supabase.storage.from("shop").upload(nextPath, file, {
+      upsert: true,
+      contentType: file.type,
+      cacheControl: "3600",
+    });
+    if (uploadError) return fail(uploadError.message);
+    if (logoPath && logoPath !== nextPath) {
+      await supabase.storage.from("shop").remove([logoPath]);
+    }
+    logoPath = nextPath;
+  } else if (removeLogo && logoPath) {
+    await supabase.storage.from("shop").remove([logoPath]);
+    logoPath = null;
+  }
+
+  const { error } = await supabase.from("shop").upsert({
+    id: 1,
+    accent,
+    ink,
+    paper,
+    logo_path: logoPath,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) return fail(error.message);
+
+  revalidatePath("/", "layout");
+  return ok();
+}
+
 function claimModeFrom(formData: FormData): ClaimMode {
   return formData.get("claimMode") === "keyword" ? "keyword" : "button";
 }
@@ -157,9 +211,8 @@ function revalidateAdminDrop(dropId?: number) {
   revalidatePath("/");
   revalidatePath("/sala");
   revalidatePath("/admin");
-  revalidatePath("/admin/fila");
-  revalidatePath("/admin/relatorios");
-  if (dropId) revalidatePath(`/admin/fila/${dropId}`);
+  revalidatePath("/admin/pessoas");
+  if (dropId) revalidatePath(`/admin/roupas/${dropId}`);
 }
 
 export async function saveDrop(formData: FormData) {
@@ -184,7 +237,7 @@ export async function saveDrop(formData: FormData) {
     !Number.isInteger(disputeSeconds) ||
     disputeSeconds < 5
   ) {
-    return fail("Preparativos ≥ 30s; leitura e disputa ≥ 5s.");
+    return fail("Contagem regressiva ≥ 30s; leitura e disputa ≥ 5s.");
   }
 
   const supabase = createServiceClient();
@@ -247,17 +300,56 @@ export async function startDrop(dropId: number) {
   return ok();
 }
 
-export async function createFirstDrop(formData: FormData) {
+export async function deleteDrop(dropId: number) {
   await requireAdmin();
-  const title = String(formData.get("title") ?? "").trim() || "Drop de sábado";
-  const claimMode = claimModeFrom(formData);
-  const whatsappGroupUrl =
-    String(formData.get("whatsappGroupUrl") ?? "").trim() || "https://chat.whatsapp.com/";
-  const scheduledRaw = String(formData.get("scheduledFor") ?? "");
-  const scheduled = scheduledRaw
-    ? new Date(scheduledRaw).toISOString()
-    : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const supabase = createServiceClient();
+  const { data: pieces } = await supabase.from("pieces").select("id").eq("drop_id", dropId);
+  const pieceIds = (pieces ?? []).map((piece) => piece.id);
+  if (pieceIds.length) {
+    const { data: photos } = await supabase
+      .from("piece_photos")
+      .select("storage_path")
+      .in("piece_id", pieceIds);
+    const paths = (photos ?? [])
+      .map((photo) => photo.storage_path)
+      .filter((path): path is string => typeof path === "string" && path.length > 0);
+    if (paths.length) await supabase.storage.from("pieces").remove(paths);
+  }
 
+  const { data, error } = await supabase.from("drops").delete().eq("id", dropId).select("id");
+  if (error) return fail(error.message);
+  if (!data?.length) return fail("Drop não encontrado.");
+  revalidateAdminDrop(dropId);
+  redirect("/admin");
+}
+
+export async function createDrop(formData: FormData) {
+  await requireAdmin();
+  const title = String(formData.get("title") ?? "").trim();
+  const claimMode = claimModeFrom(formData);
+  const whatsappGroupUrl = String(formData.get("whatsappGroupUrl") ?? "").trim();
+  const scheduledRaw = String(formData.get("scheduledFor") ?? "");
+  const prepSeconds = Number(formData.get("prepSeconds"));
+  const readSeconds = Number(formData.get("readSeconds"));
+  const disputeSeconds = Number(formData.get("disputeSeconds"));
+
+  if (!title) return fail("Preencha o título.");
+  if (!whatsappGroupUrl) return fail("Preencha o link do grupo.");
+  if (!scheduledRaw || Number.isNaN(new Date(scheduledRaw).getTime())) {
+    return fail("Escolha a data do drop.");
+  }
+  if (
+    !Number.isInteger(prepSeconds) ||
+    prepSeconds < 30 ||
+    !Number.isInteger(readSeconds) ||
+    readSeconds < 5 ||
+    !Number.isInteger(disputeSeconds) ||
+    disputeSeconds < 5
+  ) {
+    return fail("Contagem regressiva ≥ 30s; leitura e disputa ≥ 5s.");
+  }
+
+  const scheduled = new Date(scheduledRaw).toISOString();
   const { data, error } = await createServiceClient()
     .from("drops")
     .insert({
@@ -269,15 +361,15 @@ export async function createFirstDrop(formData: FormData) {
       whatsapp_group_url: whatsappGroupUrl,
       keyword: "quero",
       claim_mode: claimMode,
-      prep_seconds: 300,
-      read_seconds: 30,
-      dispute_seconds: 30,
+      prep_seconds: prepSeconds,
+      read_seconds: readSeconds,
+      dispute_seconds: disputeSeconds,
     })
     .select("id")
     .single();
   if (error || !data) return fail(error?.message ?? "Não consegui criar o drop.");
   revalidateAdminDrop(data.id);
-  redirect(`/admin?dropId=${data.id}`);
+  redirect(`/admin/roupas/${data.id}`);
 }
 
 export async function setStanding(participantId: number, standing: "ok" | "reduced" | "blocked") {
@@ -327,39 +419,53 @@ export async function registerCall(entryId: number) {
   return ok();
 }
 
-export async function createNextDrop() {
-  await requireAdmin();
+const PHOTO_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/pjpeg": "jpg",
+  "image/webp": "webp",
+};
+
+function photoExtension(file: File) {
+  const fromType = PHOTO_TYPES[file.type];
+  if (fromType) return fromType;
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".png")) return "png";
+  if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "jpg";
+  if (name.endsWith(".webp")) return "webp";
+  return null;
+}
+
+async function savePiecePhotos(
+  pieceId: number,
+  files: FormDataEntryValue[],
+  startAt: number,
+) {
   const supabase = createServiceClient();
-  const { data: source } = await supabase
-    .from("drops")
-    .select("*")
-    .order("id", { ascending: false })
-    .limit(1)
-    .single();
-  if (!source) return fail("Não há drop para copiar.");
-
-  const next = new Date(new Date(source.scheduled_for).getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: created, error } = await supabase
-    .from("drops")
-    .insert({
-      title: source.title,
-      scheduled_for: next,
-      starts_at: next,
-      status: "scheduled",
-      phase: "waiting",
-      whatsapp_group_url: source.whatsapp_group_url,
-      keyword: "quero",
-      claim_mode: source.claim_mode === "keyword" ? "keyword" : "button",
-      prep_seconds: source.prep_seconds ?? 300,
-      read_seconds: source.read_seconds,
-      dispute_seconds: source.dispute_seconds,
-    })
-    .select("id")
-    .single();
-  if (error || !created) return fail(error?.message ?? "Não consegui criar o próximo drop.");
-
-  revalidateAdminDrop(created.id);
-  redirect(`/admin?dropId=${created.id}`);
+  let position = startAt;
+  for (const entry of files) {
+    if (!(entry instanceof File) || entry.size === 0) continue;
+    const extension = photoExtension(entry);
+    if (!extension) return "As fotos precisam ser PNG, JPG ou WebP.";
+    if (entry.size > 5 * 1024 * 1024) return "Cada foto pode ter no máximo 5 MB.";
+    const path = `${pieceId}/${position}.${extension}`;
+    const { error: uploadError } = await supabase.storage.from("pieces").upload(path, entry, {
+      upsert: true,
+      contentType: entry.type,
+      cacheControl: "3600",
+    });
+    if (uploadError) return uploadError.message;
+    const { error } = await supabase.from("piece_photos").insert({
+      piece_id: pieceId,
+      position,
+      alt: entry.name || "Foto",
+      storage_path: path,
+    });
+    if (error) return error.message;
+    position += 1;
+  }
+  return null;
 }
 
 export async function savePiece(formData: FormData) {
@@ -405,13 +511,37 @@ export async function savePiece(formData: FormData) {
       .select("id")
       .single();
     if (error || !inserted) return fail(error?.message ?? "Não consegui criar a peça.");
-    await supabase.from("piece_photos").insert({
-      piece_id: inserted.id,
-      position: 1,
-      alt: name,
-    });
+    revalidateAdminDrop(dropId);
+    return { error: null, pieceId: inserted.id };
   }
 
+  revalidateAdminDrop(dropId);
+  return { error: null, pieceId };
+}
+
+export async function addPiecePhoto(pieceId: number, dropId: number, formData: FormData) {
+  await requireAdmin();
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return ok();
+
+  const supabase = createServiceClient();
+  const { data: piece } = await supabase
+    .from("pieces")
+    .select("id")
+    .eq("id", pieceId)
+    .eq("drop_id", dropId)
+    .maybeSingle();
+  if (!piece) return fail("Peça não encontrada.");
+
+  const { data: lastPhoto } = await supabase
+    .from("piece_photos")
+    .select("position")
+    .eq("piece_id", pieceId)
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const photoError = await savePiecePhotos(pieceId, [file], (lastPhoto?.position ?? 0) + 1);
+  if (photoError) return fail(photoError);
   revalidateAdminDrop(dropId);
   return ok();
 }
