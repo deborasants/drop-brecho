@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { AttendanceCard, MessageTemplateForm } from "@/components/attendance-card";
+import { AttendanceList, MessageTemplateForm } from "@/components/attendance-card";
 import { AdminCard } from "@/components/admin-card";
 import { AdminPageHeader } from "@/components/admin-page-header";
 import { cardIsClosed } from "@/lib/attendance";
@@ -81,6 +81,13 @@ export default async function AttendanceQueuePage({
         </dl>
       </AdminCard>
 
+      <AdminCard>
+        <h2 className="font-serif text-2xl">Mensagem padrão</h2>
+        <div className="mt-4">
+          <MessageTemplateForm template={board.template} />
+        </div>
+      </AdminCard>
+
       {board.unclaimed.length > 0 ? (
         <AdminCard className="space-y-2">
           <h2 className="font-serif text-2xl">Sem interessadas</h2>
@@ -99,24 +106,15 @@ export default async function AttendanceQueuePage({
           <p className="text-sm text-shop-muted">Nenhum atendimento aberto nesta fila.</p>
         </AdminCard>
       ) : (
-        openCards.map((card) => <AttendanceCard key={card.id} card={card} serverNow={board.serverNow} />)
+        <AttendanceList cards={openCards} serverNow={board.serverNow} />
       )}
 
       {closedCards.length > 0 ? (
         <section className="space-y-4">
           <h2 className="font-serif text-2xl">Atendimentos encerrados</h2>
-          {closedCards.map((card) => (
-            <AttendanceCard key={card.id} card={card} serverNow={board.serverNow} />
-          ))}
+          <AttendanceList cards={closedCards} serverNow={board.serverNow} />
         </section>
       ) : null}
-
-      <AdminCard>
-        <h2 className="font-serif text-2xl">Mensagem padrão</h2>
-        <div className="mt-4">
-          <MessageTemplateForm template={board.template} />
-        </div>
-      </AdminCard>
     </div>
   );
 }

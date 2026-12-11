@@ -3,11 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addPiecePhoto, deletePiece, movePiece, savePiece } from "@/app/actions";
+import { AdminCard } from "@/components/admin-card";
 import { PieceView, type PieceViewPhoto } from "@/components/piece-view";
 import type { Piece } from "@/lib/drop-data";
+import { formatBRL } from "@/lib/format";
 
 const field =
   "h-11 w-full rounded-2xl border border-black/10 bg-white px-3 outline-none ring-shop-accent focus:ring-2";
+const area =
+  "min-h-24 w-full rounded-2xl border border-black/10 bg-white px-3 py-2 outline-none ring-shop-accent focus:ring-2";
 
 type DraftPhoto = { id: string; file: File; url: string };
 
@@ -102,6 +106,7 @@ function PiecePreview({
   price,
   size,
   measurements,
+  details,
   photos,
 }: {
   open: boolean;
@@ -110,6 +115,7 @@ function PiecePreview({
   price: number;
   size: string;
   measurements: string;
+  details: string;
   photos: PieceViewPhoto[];
 }) {
   if (!open) return null;
@@ -131,7 +137,14 @@ function PiecePreview({
             Fechar
           </button>
         </div>
-        <PieceView name={name} price={price} size={size} measurements={measurements} photos={photos} />
+        <PieceView
+          name={name}
+          price={price}
+          size={size}
+          measurements={measurements}
+          details={details}
+          photos={photos}
+        />
       </div>
     </div>
   );
@@ -144,6 +157,7 @@ function readPiece(form: HTMLFormElement, photos: PieceViewPhoto[]) {
     price: Number(String(data.get("price") ?? "").replace(",", ".")),
     size: String(data.get("size") ?? "").trim(),
     measurements: String(data.get("measurements") ?? "").trim(),
+    details: String(data.get("details") ?? "").trim(),
     photos,
   };
 }
@@ -216,6 +230,17 @@ export function AddPieceForm({ dropId }: { dropId: number }) {
         <label className="space-y-1 sm:col-span-2">
           <span className="text-sm">Medidas</span>
           <input name="measurements" required className={field} placeholder="Busto 90 · Cintura 74" />
+        </label>
+        <label className="space-y-1 sm:col-span-2">
+          <span className="text-sm">
+            Detalhes <span className="text-shop-muted">(opcional)</span>
+          </span>
+          <textarea
+            name="details"
+            rows={3}
+            className={area}
+            placeholder="Tecido, estado, algum detalhe da peça"
+          />
         </label>
         <PhotoPicker drafts={drafts} onAdd={add} onRemove={remove} />
       </div>
@@ -319,6 +344,18 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
           <span className="text-sm">Medidas</span>
           <input name="measurements" required defaultValue={piece.measurements} className={field} />
         </label>
+        <label className="space-y-1 sm:col-span-2">
+          <span className="text-sm">
+            Detalhes <span className="text-shop-muted">(opcional)</span>
+          </span>
+          <textarea
+            name="details"
+            rows={3}
+            defaultValue={piece.details}
+            className={area}
+            placeholder="Tecido, estado, algum detalhe da peça"
+          />
+        </label>
         <PhotoPicker drafts={drafts} onAdd={add} onRemove={remove} />
       </div>
       {savedPhotos.length > 0 ? (
@@ -340,7 +377,7 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
           disabled={pending}
           className="h-10 rounded-full bg-shop-ink px-4 text-sm text-white disabled:opacity-60"
         >
-          {pending ? "Salvando…" : "Atualizar"}
+          {pending ? "Salvando…" : "Salvar"}
         </button>
         <button
           type="button"
@@ -384,5 +421,39 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
       </div>
       {preview ? <PiecePreview open onClose={() => setPreview(null)} {...preview} /> : null}
     </form>
+  );
+}
+
+export function PieceCard({ dropId, piece }: { dropId: number; piece: Piece }) {
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  return (
+    <AdminCard className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs uppercase tracking-[0.14em] text-shop-accent">Peça {piece.position}</p>
+          <h2 className="truncate font-serif text-2xl">{piece.name}</h2>
+          <p className="text-sm text-shop-muted">
+            {formatBRL(piece.price)} · tam. {piece.size}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="h-10 shrink-0 rounded-full border border-black/10 px-4 text-sm"
+          onClick={() => {
+            setMounted(true);
+            setOpen((value) => !value);
+          }}
+        >
+          {open ? "Ver menos" : "Ver mais"}
+        </button>
+      </div>
+      {mounted ? (
+        <div className={open ? undefined : "hidden"}>
+          <PieceEditor dropId={dropId} piece={piece} />
+        </div>
+      ) : null}
+    </AdminCard>
   );
 }

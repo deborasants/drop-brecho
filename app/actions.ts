@@ -22,6 +22,31 @@ function ok(): { error: string | null } {
   return { error: null };
 }
 
+async function demo(fn: "demo_release_countdown" | "demo_go_live" | "demo_reset", dropId: number) {
+  if (process.env.NODE_ENV === "production") {
+    return fail("A demonstração só existe no ambiente local.");
+  }
+  const { error } = await createServiceClient().rpc(fn, { p_drop_id: dropId });
+  if (error) return fail(error.message);
+  revalidatePath("/");
+  revalidatePath("/sala");
+  revalidatePath("/admin");
+  revalidatePath(`/admin/roupas/${dropId}`);
+  return ok();
+}
+
+export async function releaseCountdown(dropId: number) {
+  return demo("demo_release_countdown", dropId);
+}
+
+export async function goLive(dropId: number) {
+  return demo("demo_go_live", dropId);
+}
+
+export async function resetDrop(dropId: number) {
+  return demo("demo_reset", dropId);
+}
+
 export async function enterDrop(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   if (name.length < 2) return fail("Diga como podemos te chamar.");
@@ -222,30 +247,39 @@ function revalidateAdminDrop(dropId?: number) {
   if (dropId) revalidatePath(`/admin/roupas/${dropId}`);
 }
 
+function durationsFrom(formData: FormData) {
+  const prepMinutes = Number(formData.get("prepMinutes"));
+  const readSeconds = Number(formData.get("readSeconds"));
+  const disputeSeconds = Number(formData.get("disputeSeconds"));
+  if (
+    !Number.isInteger(prepMinutes) ||
+    prepMinutes < 1 ||
+    !Number.isInteger(readSeconds) ||
+    readSeconds < 5 ||
+    !Number.isInteger(disputeSeconds) ||
+    disputeSeconds < 5
+  ) {
+    return null;
+  }
+  return { prepSeconds: prepMinutes * 60, readSeconds, disputeSeconds };
+}
+
 export async function saveDrop(formData: FormData) {
   await requireAdmin();
   const id = Number(formData.get("id"));
   const title = String(formData.get("title") ?? "").trim();
   const claimMode = claimModeFrom(formData);
   const whatsappGroupUrl = String(formData.get("whatsappGroupUrl") ?? "").trim();
-  const prepSeconds = Number(formData.get("prepSeconds"));
-  const readSeconds = Number(formData.get("readSeconds"));
-  const disputeSeconds = Number(formData.get("disputeSeconds"));
+  const durations = durationsFrom(formData);
   const scheduledRaw = String(formData.get("scheduledFor") ?? "");
 
   if (!title || !whatsappGroupUrl) {
     return fail("Preencha título e link do grupo.");
   }
-  if (
-    !Number.isInteger(prepSeconds) ||
-    prepSeconds < 30 ||
-    !Number.isInteger(readSeconds) ||
-    readSeconds < 5 ||
-    !Number.isInteger(disputeSeconds) ||
-    disputeSeconds < 5
-  ) {
-    return fail("Contagem regressiva ≥ 30s; leitura e disputa ≥ 5s.");
+  if (!durations) {
+    return fail("Contagem regressiva em minutos inteiros, no mínimo 1. Leitura e disputa com no mínimo 5 segundos.");
   }
+  const { prepSeconds, readSeconds, disputeSeconds } = durations;
 
   const supabase = createServiceClient();
   const { data: current } = await supabase
@@ -336,25 +370,17 @@ export async function createDrop(formData: FormData) {
   const claimMode = claimModeFrom(formData);
   const whatsappGroupUrl = String(formData.get("whatsappGroupUrl") ?? "").trim();
   const scheduledRaw = String(formData.get("scheduledFor") ?? "");
-  const prepSeconds = Number(formData.get("prepSeconds"));
-  const readSeconds = Number(formData.get("readSeconds"));
-  const disputeSeconds = Number(formData.get("disputeSeconds"));
+  const durations = durationsFrom(formData);
 
   if (!title) return fail("Preencha o título.");
   if (!whatsappGroupUrl) return fail("Preencha o link do grupo.");
   if (!scheduledRaw || Number.isNaN(new Date(scheduledRaw).getTime())) {
     return fail("Escolha a data do drop.");
   }
-  if (
-    !Number.isInteger(prepSeconds) ||
-    prepSeconds < 30 ||
-    !Number.isInteger(readSeconds) ||
-    readSeconds < 5 ||
-    !Number.isInteger(disputeSeconds) ||
-    disputeSeconds < 5
-  ) {
-    return fail("Contagem regressiva ≥ 30s; leitura e disputa ≥ 5s.");
+  if (!durations) {
+    return fail("Contagem regressiva em minutos inteiros, no mínimo 1. Leitura e disputa com no mínimo 5 segundos.");
   }
+  const { prepSeconds, readSeconds, disputeSeconds } = durations;
 
   const scheduled = new Date(scheduledRaw).toISOString();
   const { data, error } = await createServiceClient()
@@ -482,6 +508,7 @@ export async function savePiece(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const size = String(formData.get("size") ?? "").trim();
   const measurements = String(formData.get("measurements") ?? "").trim();
+  const details = String(formData.get("details") ?? "").trim();
   const price = Number(String(formData.get("price") ?? "").replace(",", "."));
 
   if (!dropId || !name || !size || !measurements || !Number.isFinite(price) || price < 0) {
@@ -493,7 +520,7 @@ export async function savePiece(formData: FormData) {
   if (pieceId) {
     const { error } = await supabase
       .from("pieces")
-      .update({ name, price, size, measurements })
+      .update({ name, price, size, measurements, details })
       .eq("id", pieceId)
       .eq("drop_id", dropId);
     if (error) return fail(error.message);
@@ -514,7 +541,7 @@ export async function savePiece(formData: FormData) {
     }
     const { data: inserted, error } = await supabase
       .from("pieces")
-      .insert({ drop_id: dropId, position, name, price, size, measurements, keyword })
+      .insert({ drop_id: dropId, position, name, price, size, measurements, details, keyword })
       .select("id")
       .single();
     if (error || !inserted) return fail(error?.message ?? "Não consegui criar a peça.");

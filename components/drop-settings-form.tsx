@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveDrop, startDrop } from "@/app/actions";
 import { ClaimModeField } from "@/components/claim-mode-field";
+import { DeleteDropButton } from "@/components/delete-drop-button";
 import type { ActiveDrop } from "@/lib/drop-data";
 
 function localInput(iso: string) {
@@ -50,12 +51,13 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1">
-          <span className="text-sm">Contagem regressiva (segundos)</span>
+          <span className="text-sm">Contagem regressiva (minutos)</span>
           <input
-            name="prepSeconds"
+            name="prepMinutes"
             type="number"
-            min={30}
-            defaultValue={drop.prepSeconds}
+            min={1}
+            step={1}
+            defaultValue={Math.max(1, Math.round(drop.prepSeconds / 60))}
             className={field}
           />
         </label>
@@ -92,7 +94,7 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
       </label>
       {error ? <p className="text-sm text-shop-accent">{error}</p> : null}
       {saved ? <p className="text-sm text-[#3d5c45]">Salvo.</p> : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="submit"
           disabled={pending}
@@ -100,6 +102,7 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
         >
           Salvar
         </button>
+        <DeleteDropButton dropId={drop.id} />
         {drop.status === "scheduled" ? (
           <button
             type="button"

@@ -11,15 +11,19 @@ export function PieceView({
   price,
   size,
   measurements,
+  details = "",
   photos,
   mockPosition,
+  photoOnly = false,
 }: {
   name: string;
   price: number;
   size: string;
   measurements: string;
+  details?: string;
   photos: PieceViewPhoto[];
   mockPosition?: number;
+  photoOnly?: boolean;
 }) {
   const real = photos.filter((photo) => photo.src);
   const photoCount = real.length > 0 ? real.length : mockPosition ? 2 : 0;
@@ -70,8 +74,21 @@ export function PieceView({
               src={real[current - 1]?.src}
             />
           )}
+          {photoOnly && photoCount > 1 ? (
+            <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2">
+              {Array.from({ length: photoCount }, (_, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  aria-label={`Foto ${index + 1}`}
+                  onClick={() => setFrame(index + 1)}
+                  className={`h-2.5 w-2.5 rounded-full ${current === index + 1 ? "bg-white" : "bg-white/50"}`}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
-        {photoCount > 0 ? (
+        {photoCount > 0 && !photoOnly ? (
           <figcaption className="flex items-center justify-between px-4 py-3 text-sm text-shop-muted">
             <span>
               Foto {current} de {photoCount}
@@ -91,13 +108,16 @@ export function PieceView({
         ) : null}
       </figure>
 
+      {photoOnly ? null : (
       <div className="space-y-2">
         <h2 className="font-serif text-3xl leading-tight">{name || "Peça"}</h2>
         <p className="text-lg">
           {Number.isFinite(price) ? formatBRL(price) : "Preço"} · tam. {size || "—"}
         </p>
         {measurements ? <p className="text-sm leading-relaxed text-shop-muted">{measurements}</p> : null}
+        {details ? <p className="text-sm leading-relaxed">{details}</p> : null}
       </div>
+      )}
     </div>
   );
 }

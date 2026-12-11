@@ -65,3 +65,70 @@ insert into public.participants (name, whatsapp, standing)
 values
   ('Marina (prioridade reduzida)', '11911111111', 'reduced'),
   ('Número bloqueado', '11900000000', 'blocked');
+
+-- Controles da barra Demo. Só o banco local usa este seed.
+create or replace function public.demo_release_countdown(p_drop_id bigint)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  update public.drops
+  set status = 'scheduled',
+      phase = 'waiting',
+      current_position = 1,
+      phase_ends_at = null,
+      starts_at = now() + interval '5 minutes'
+  where id = p_drop_id;
+end;
+$$;
+
+create or replace function public.demo_go_live(p_drop_id bigint)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  seconds integer;
+begin
+  select prep_seconds into seconds from public.drops where id = p_drop_id for update;
+  update public.drops
+  set status = 'live',
+      phase = 'waiting',
+      current_position = 1,
+      starts_at = now(),
+      phase_ends_at = now() + make_interval(secs => coalesce(seconds, 300))
+  where id = p_drop_id;
+end;
+$$;
+
+create or replace function public.demo_reset(p_drop_id bigint)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  delete from public.attendances where drop_id = p_drop_id;
+  delete from public.sales where drop_id = p_drop_id;
+  delete from public.queue_entries
+  where piece_id in (select id from public.pieces where drop_id = p_drop_id);
+
+  update public.drops
+  set status = 'scheduled',
+      phase = 'waiting',
+      current_position = 1,
+      phase_ends_at = null,
+      starts_at = scheduled_for
+  where id = p_drop_id;
+end;
+$$;
+
+revoke all on function public.demo_release_countdown(bigint) from public, anon, authenticated;
+revoke all on function public.demo_go_live(bigint) from public, anon, authenticated;
+revoke all on function public.demo_reset(bigint) from public, anon, authenticated;
+grant execute on function public.demo_release_countdown(bigint) to service_role;
+grant execute on function public.demo_go_live(bigint) to service_role;
+grant execute on function public.demo_reset(bigint) to service_role;

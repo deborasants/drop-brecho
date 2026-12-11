@@ -255,6 +255,60 @@ async function loadStats(participantIds: number[]) {
   return stats;
 }
 
+type PiecePhotoRow = { position: number; alt: string | null; storage_path?: string | null };
+
+type PieceBoardRow = {
+  id: number;
+  position: number;
+  name: string;
+  price: number;
+  size?: string | null;
+  measurements?: string | null;
+  details?: string | null;
+  piece_photos?: PiecePhotoRow[] | null;
+};
+
+function photoPublicUrl(path: string | null | undefined) {
+  if (!path || !process.env.NEXT_PUBLIC_SUPABASE_URL) return null;
+  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/pieces/${path}`;
+}
+
+function glanceFrom(row: PieceBoardRow) {
+  const photos = Array.isArray(row.piece_photos) ? row.piece_photos : [];
+  return {
+    id: row.id,
+    position: row.position,
+    name: row.name,
+    price: Number(row.price),
+    size: row.size ?? "",
+    measurements: row.measurements ?? "",
+    details: typeof row.details === "string" ? row.details : "",
+    photos: [...photos]
+      .sort((a, b) => a.position - b.position)
+      .flatMap((photo) => {
+        const src = photoPublicUrl(photo.storage_path);
+        return src ? [{ src, alt: photo.alt || row.name }] : [];
+      }),
+  };
+}
+
+async function loadBoardPieces(
+  supabase: ReturnType<typeof createServiceClient>,
+  dropId: number,
+): Promise<{ error: string | null; rows: ReturnType<typeof glanceFrom>[] }> {
+  const rich =
+    "id, position, name, price, size, measurements, details, piece_photos(position, alt, storage_path)";
+  const plain = "id, position, name, price, size, measurements, piece_photos(position, alt, storage_path)";
+  const selected = await supabase.from("pieces").select(rich).eq("drop_id", dropId).order("position");
+  const resolved =
+    selected.error && /details/i.test(selected.error.message)
+      ? await supabase.from("pieces").select(plain).eq("drop_id", dropId).order("position")
+      : selected;
+  if (resolved.error) return { error: resolved.error.message, rows: [] };
+  const rows = ((resolved.data ?? []) as unknown as PieceBoardRow[]).map(glanceFrom);
+  return { error: null, rows };
+}
+
 export async function loadAttendanceBoard(dropId: number): Promise<{ error: string | null; board: AttendanceBoard | null }> {
   const problem = await ensureAttendances(dropId);
   if (problem) return { error: problem, board: null };
@@ -268,12 +322,8 @@ export async function loadAttendanceBoard(dropId: number): Promise<{ error: stri
   if (dropError) return { error: dropError.message, board: null };
   if (!drop) return { error: "Drop não encontrado.", board: null };
 
-  const { data: pieceRows, error: pieceError } = await supabase
-    .from("pieces")
-    .select("id, position, name, price")
-    .eq("drop_id", dropId)
-    .order("position");
-  if (pieceError) return { error: pieceError.message, board: null };
+  const pieceRows = await loadBoardPieces(supabase, dropId);
+  if (pieceRows.error) return { error: pieceRows.error, board: null };
 
   const { data: attendanceRows, error: attendanceError } = await supabase
     .from("attendances")
@@ -307,12 +357,7 @@ export async function loadAttendanceBoard(dropId: number): Promise<{ error: stri
   if (peopleError) return { error: peopleError.message, board: null };
   if (eventError) return { error: eventError.message, board: null };
 
-  const pieces = new Map(
-    (pieceRows ?? []).map((piece) => [
-      piece.id,
-      { id: piece.id, position: piece.position, name: piece.name, price: Number(piece.price) },
-    ]),
-  );
+  const pieces = new Map(pieceRows.rows.map((piece) => [piece.id, piece]));
   const peopleById = new Map((people ?? []).map((person) => [person.id, person]));
   const items = (itemRows ?? []) as ItemRow[];
   const tagsByAttendance = new Map<number, BoardCard["tags"]>();
@@ -334,6 +379,10 @@ export async function loadAttendanceBoard(dropId: number): Promise<{ error: stri
           position: piece?.position ?? 0,
           name: piece?.name ?? "Peça",
           price: piece?.price ?? 0,
+          size: piece?.size ?? "",
+          measurements: piece?.measurements ?? "",
+          details: piece?.details ?? "",
+          photos: piece?.photos ?? [],
           outcome: item.outcome,
           passReason: item.pass_reason,
           destination: item.destination,

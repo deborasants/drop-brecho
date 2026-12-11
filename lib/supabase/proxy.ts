@@ -47,6 +47,13 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims;
 
+  const demo = request.nextUrl.searchParams.get("demo");
+  if (demo === "0") {
+    supabaseResponse.cookies.set("drop_demo", "0", { path: "/", sameSite: "lax" });
+  } else if (demo === "1") {
+    supabaseResponse.cookies.delete("drop_demo");
+  }
+
   const path = request.nextUrl.pathname;
   if (path.startsWith("/admin") && !path.startsWith("/admin/login") && !user) {
     const url = request.nextUrl.clone();

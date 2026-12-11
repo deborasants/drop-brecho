@@ -9,7 +9,7 @@ export function DeleteDropButton({ dropId }: { dropId: number }) {
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="space-y-2">
+    <>
       {confirming ? (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm text-shop-muted">Excluir este drop e as peças?</p>
@@ -43,13 +43,13 @@ export function DeleteDropButton({ dropId }: { dropId: number }) {
       ) : (
         <button
           type="button"
-          className="h-10 rounded-full border border-shop-accent px-4 text-sm text-shop-accent"
+          className="h-11 rounded-full border border-shop-accent px-4 text-sm text-shop-accent"
           onClick={() => setConfirming(true)}
         >
           Excluir drop
         </button>
       )}
-      {error ? <p className="text-sm text-shop-accent">{error}</p> : null}
-    </div>
+      {error ? <p className="basis-full text-sm text-shop-accent">{error}</p> : null}
+    </>
   );
 }

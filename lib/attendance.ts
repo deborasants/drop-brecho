@@ -153,13 +153,13 @@ export function passReasonFor(input: {
 }
 
 export function formatAttendanceClock(elapsedMs: number, limitMs = ATTENDANCE_LIMIT_MS) {
-  const remain = limitMs - elapsedMs;
-  const over = remain <= 0;
-  const totalSeconds = Math.floor(Math.abs(remain) / 1000);
+  const over = elapsedMs >= limitMs;
+  const shown = over ? limitMs : Math.max(0, limitMs - elapsedMs);
+  const totalSeconds = Math.floor(shown / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   const text = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-  return { text: over ? (remain === 0 ? "00:00" : `-${text}`) : text, over };
+  return { text, over };
 }
 
 export function indicatorsFor(stats: ClientStats): Indicator[] {
@@ -185,7 +185,14 @@ export function isOpenStatus(status: AttendanceStatus) {
   return status === "not_started" || status === "in_progress";
 }
 
-export type BoardPiece = {
+export type PieceGlance = {
+  size: string;
+  measurements: string;
+  details: string;
+  photos: { src: string; alt: string }[];
+};
+
+export type BoardPiece = PieceGlance & {
   itemId: number;
   pieceId: number;
   position: number;
@@ -215,7 +222,7 @@ export type AttendanceBoard = {
   serverNow: string;
   template: string;
   summary: { concluded: number; inService: number; waiting: number; none: number };
-  unclaimed: { id: number; position: number; name: string; price: number }[];
+  unclaimed: ({ id: number; position: number; name: string; price: number } & PieceGlance)[];
   cards: BoardCard[];
 };
 

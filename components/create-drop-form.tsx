@@ -45,8 +45,8 @@ export function CreateDropForm() {
         </label>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1">
-            <span className="text-sm">Contagem regressiva (segundos)</span>
-            <input name="prepSeconds" type="number" min={30} defaultValue={300} className={field} />
+            <span className="text-sm">Contagem regressiva (minutos)</span>
+            <input name="prepMinutes" type="number" min={1} step={1} defaultValue={5} className={field} />
           </label>
           <label className="space-y-1">
             <span className="text-sm">Leitura (segundos)</span>

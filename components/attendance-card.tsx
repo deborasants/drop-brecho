@@ -16,6 +16,7 @@ import {
   choosePieceDestination,
 } from "@/app/attendance-actions";
 import {
+  ATTENDANCE_LIMIT_MS,
   EVENT_LABEL,
   FULFILLMENT_LABEL,
   INDICATOR_LABEL,
@@ -38,23 +39,39 @@ function FulfillmentIcon({ fulfillment }: { fulfillment: Fulfillment }) {
   return <PackageCheck className={className} aria-hidden />;
 }
 
-function useServerClock(serverNow: string) {
-  const [now, setNow] = useState(() => new Date(serverNow).getTime());
+function useServerClock(serverNow: string, stopAt: number | null) {
+  const [now, setNow] = useState(() => {
+    const start = new Date(serverNow).getTime();
+    return stopAt != null && start >= stopAt ? stopAt : start;
+  });
 
   useEffect(() => {
     const offset = new Date(serverNow).getTime() - Date.now();
-    const tick = () => setNow(Date.now() + offset);
-    tick();
-    const id = window.setInterval(tick, 1000);
+    const current = () => Date.now() + offset;
+    if (stopAt != null && current() >= stopAt) {
+      setNow(stopAt);
+      return;
+    }
+    const id = window.setInterval(() => {
+      const next = current();
+      if (stopAt != null && next >= stopAt) {
+        setNow(stopAt);
+        window.clearInterval(id);
+        return;
+      }
+      setNow(next);
+    }, 1000);
     return () => window.clearInterval(id);
-  }, [serverNow]);
+  }, [serverNow, stopAt]);
 
   return now;
 }
 
 export function AttendanceCard({ card, serverNow }: { card: BoardCard; serverNow: string }) {
   const router = useRouter();
-  const now = useServerClock(serverNow);
+  const preparedAt = card.messagePreparedAt ? new Date(card.messagePreparedAt).getTime() : null;
+  const now = useServerClock(serverNow, preparedAt == null ? null : preparedAt + ATTENDANCE_LIMIT_MS);
+  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sellingId, setSellingId] = useState<number | null>(null);
@@ -64,7 +81,6 @@ export function AttendanceCard({ card, serverNow }: { card: BoardCard; serverNow
   const offered = card.pieces.filter((piece) => piece.outcome === "pending" || piece.outcome === "sold");
   const pendingPieces = card.pieces.filter((piece) => piece.outcome === "pending");
   const total = offered.reduce((sum, piece) => sum + piece.price, 0);
-  const preparedAt = card.messagePreparedAt ? new Date(card.messagePreparedAt).getTime() : null;
   const elapsed = preparedAt == null ? null : now - preparedAt;
   const clock = elapsed == null ? null : formatAttendanceClock(elapsed);
   const over = clock?.over ?? false;
@@ -97,10 +113,12 @@ export function AttendanceCard({ card, serverNow }: { card: BoardCard; serverNow
     router.refresh();
   }
 
+  const pieceNames = (offered.length > 0 ? offered : shown).map((piece) => piece.name).join(" · ");
+
   return (
-    <article className="space-y-4 rounded-[24px] border border-black/10 bg-white p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-2">
+    <li className="px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/admin/pessoas/${card.participantId}`} className="font-medium text-shop-ink underline-offset-4 hover:underline">
               {card.name}
@@ -117,6 +135,7 @@ export function AttendanceCard({ card, serverNow }: { card: BoardCard; serverNow
           >
             {card.whatsapp ? formatWhatsapp(card.whatsapp) : "Sem WhatsApp"}
           </Link>
+          {pieceNames ? <p className="truncate text-sm text-shop-muted">{pieceNames}</p> : null}
           <div className="flex flex-wrap gap-2">
             {card.tags.map((tag) => (
               <span key={tag} className="rounded-full bg-shop-accent/10 px-2 py-0.5 text-xs text-shop-accent">
@@ -130,6 +149,21 @@ export function AttendanceCard({ card, serverNow }: { card: BoardCard; serverNow
             ))}
           </div>
         </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-sm text-shop-muted">{STATUS_LABEL[card.status]}</span>
+          <button
+            type="button"
+            className="h-10 rounded-full border border-black/10 px-4 text-sm"
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? "Ver menos" : "Ver mais"}
+          </button>
+        </div>
+      </div>
+
+      {open ? (
+        <div className="mt-4 space-y-4">
+      <div className="flex flex-wrap items-start justify-end gap-3">
         <label className="text-sm text-shop-muted">
           Situação
           <select
@@ -180,6 +214,7 @@ export function AttendanceCard({ card, serverNow }: { card: BoardCard; serverNow
                   <p className="text-sm text-shop-muted">
                     {piece.outcome === "passed" ? "Passou a vez" : formatBRL(piece.price)}
                   </p>
+                  <PieceDetails piece={piece} />
                 </div>
                 {piece.outcome === "sold" && piece.fulfillment ? (
                   <div className="flex items-center gap-2">
@@ -272,7 +307,39 @@ export function AttendanceCard({ card, serverNow }: { card: BoardCard; serverNow
       </div>
 
       {error ? <p className="text-sm text-shop-accent">{error}</p> : null}
-    </article>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function PieceDetails({ piece }: { piece: BoardCard["pieces"][number] }) {
+  const photos = piece.photos.filter((photo) => photo.src);
+  if (!piece.size && !piece.measurements && !piece.details && photos.length === 0) return null;
+
+  return (
+    <div className="mt-2 space-y-1 text-sm">
+      {piece.size ? <p className="text-shop-muted">Tamanho {piece.size}</p> : null}
+      {piece.measurements ? <p className="text-shop-muted">{piece.measurements}</p> : null}
+      {piece.details ? <p className="whitespace-pre-wrap text-shop-ink">{piece.details}</p> : null}
+      {photos.length > 0 ? (
+        <div className="flex flex-wrap gap-2 pt-1">
+          {photos.map((photo) => (
+            <img key={photo.src} src={photo.src} alt={photo.alt} className="h-24 w-[4.8rem] rounded-xl object-cover" />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function AttendanceList({ cards, serverNow }: { cards: BoardCard[]; serverNow: string }) {
+  return (
+    <ul className="divide-y divide-black/10 overflow-hidden rounded-[24px] border border-black/10 bg-white">
+      {cards.map((card) => (
+        <AttendanceCard key={card.id} card={card} serverNow={serverNow} />
+      ))}
+    </ul>
   );
 }
 
@@ -347,7 +414,7 @@ export function MessageTemplateForm({ template }: { template: string }) {
         disabled={pending}
         className="inline-flex h-10 items-center rounded-full bg-shop-ink px-4 text-sm text-white"
       >
-        Salvar mensagem
+        Atualizar mensagem
       </button>
     </form>
   );

@@ -12,6 +12,7 @@ export type Piece = {
   price: number;
   size: string;
   measurements: string;
+  details: string;
   keyword: string | null;
   photos: { position: number; alt: string; url: string | null }[];
 };
@@ -156,12 +157,18 @@ function photoPublicUrl(path: string | null | undefined) {
 async function loadPiecesAndQueue(dropId: number, myId: number | null) {
   const supabase = createServiceClient();
   const rich =
+    "id, position, name, price, size, measurements, details, keyword, piece_photos(position, alt, storage_path)";
+  const withoutDetails =
     "id, position, name, price, size, measurements, keyword, piece_photos(position, alt, storage_path)";
   const withoutPath =
     "id, position, name, price, size, measurements, keyword, piece_photos(position, alt)";
   const withoutKeyword =
     "id, position, name, price, size, measurements, piece_photos(position, alt)";
-  const withPath = await supabase.from("pieces").select(rich).eq("drop_id", dropId).order("position");
+  const selected = await supabase.from("pieces").select(rich).eq("drop_id", dropId).order("position");
+  const withPath =
+    selected.error && /details/i.test(selected.error.message)
+      ? await supabase.from("pieces").select(withoutDetails).eq("drop_id", dropId).order("position")
+      : selected;
   const pieceQuery =
     withPath.error && /storage_path/i.test(withPath.error.message)
       ? await supabase.from("pieces").select(withoutPath).eq("drop_id", dropId).order("position")
@@ -177,6 +184,7 @@ async function loadPiecesAndQueue(dropId: number, myId: number | null) {
     price: number;
     size: string;
     measurements: string;
+    details?: string | null;
     keyword?: string | null;
     piece_photos: { position: number; alt: string; storage_path?: string | null }[] | null;
   }>;
@@ -191,6 +199,7 @@ async function loadPiecesAndQueue(dropId: number, myId: number | null) {
       price: Number(piece.price),
       size: piece.size,
       measurements: piece.measurements,
+      details: typeof piece.details === "string" ? piece.details : "",
       keyword,
       photos: [...photos]
         .sort((a, b) => a.position - b.position)
@@ -318,6 +327,12 @@ export async function getActiveDrop(myId: number | null = null): Promise<ActiveD
 
   const { pieces, queue } = await loadPiecesAndQueue(chosen.id, myId);
   return toActiveDrop({ ...chosen, prep_seconds: chosen.prep_seconds ?? 300 }, pieces, queue);
+}
+
+export async function getServerNow() {
+  const { data, error } = await createServiceClient().rpc("server_now");
+  if (error || !data) return new Date().toISOString();
+  return typeof data === "string" ? data : new Date(String(data)).toISOString();
 }
 
 export async function getParticipant(id: number): Promise<Participant | null> {

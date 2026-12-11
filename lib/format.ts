@@ -16,12 +16,15 @@ export function formatWhen(iso: string) {
 }
 
 export function formatClock(iso: string) {
-  return new Date(iso).toLocaleTimeString("pt-BR", {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
     ...saopaulo,
   });
+  const millis = String(date.getMilliseconds()).padStart(3, "0");
+  return `${time}.${millis}`;
 }
 
 export function friendlyDbError(message: string) {
