@@ -715,11 +715,14 @@ function Stage({
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-col px-5 py-8">
+    <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col px-5 py-8 lg:max-w-xl">
       <div className="flex justify-center">
-        <ShopLogo src={logoUrl ?? null} className="h-32 w-auto max-w-[16rem] object-contain" />
+        <ShopLogo
+          src={logoUrl ?? null}
+          className="h-32 w-auto max-w-[16rem] object-contain lg:h-24 lg:max-w-[12rem]"
+        />
       </div>
-      <div className="mt-8 flex flex-col gap-4">
+      <div className="flex w-full flex-col items-center gap-4 pt-16 text-center lg:pt-32">
         <p className="text-shop-muted">{title}</p>
         {children}
       </div>
