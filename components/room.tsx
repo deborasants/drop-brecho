@@ -21,7 +21,7 @@ function formatRemaining(ms: number) {
 }
 
 const pagerArrow =
-  "pointer-events-auto inline-flex size-9 items-center justify-center rounded-full bg-white/90 text-shop-ink shadow-sm disabled:opacity-40";
+  "inline-flex size-9 items-center justify-center rounded-full border border-black/10 bg-white text-shop-ink shadow-sm disabled:opacity-40";
 
 function PiecePager({
   viewing,
@@ -41,7 +41,7 @@ function PiecePager({
       <button type="button" aria-label="Peça anterior" disabled={viewing <= 1} onClick={onPrev} className={pagerArrow}>
         <ChevronLeft className="size-5" />
       </button>
-      <span className="pointer-events-none rounded-full bg-white/90 px-3 py-1.5 text-xs text-shop-ink shadow-sm">
+      <span className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs text-shop-ink shadow-sm">
         Peça {viewing} de {total}
       </span>
       <button
@@ -231,15 +231,18 @@ function Ended({ drop, logoUrl }: { drop: ActiveDrop; logoUrl: string | null }) 
     <Stage title={drop.title} logoUrl={logoUrl}>
       <p className="text-sm uppercase tracking-[0.2em] text-shop-accent">Encerrado</p>
       <h2 className="font-serif text-5xl">O drop acabou</h2>
-      <p className="text-shop-muted">As peças desta rodada já passaram. O histórico fica com a loja.</p>
+      <p className="text-shop-muted">
+        Caso tenha conseguido uma peça, fique de olho no WhatsApp que vamos entrar em contato. Se alguma
+        peça voltar a ficar disponível, avisaremos no nosso grupo.
+      </p>
       {drop.whatsappGroupUrl ? (
         <a
           href={drop.whatsappGroupUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-12 items-center justify-center rounded-full bg-shop-ink px-5 text-white"
+          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-shop-ink px-5 text-white"
         >
-          Falar no grupo
+          Grupo do WhatsApp
         </a>
       ) : null}
     </Stage>
@@ -324,19 +327,12 @@ function Live({
   return (
     <>
     <main className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-6 pb-10 text-shop-ink lg:hidden">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <ShopLogo src={logoUrl} className="mb-3 h-20 w-auto max-w-[12rem] object-contain" />
-          <p className="text-xs uppercase tracking-[0.18em] text-shop-accent">
-            {drop.status === "live" ? "Ao vivo" : "Encerrada"} · peça {drop.currentPosition} de{" "}
-            {drop.pieces.length}
-          </p>
-        </div>
-        <form action={leaveDrop}>
-          <button type="submit" className="text-sm text-shop-muted underline underline-offset-2">
-            Sair
-          </button>
-        </form>
+      <header className="flex flex-col items-center gap-3 text-center">
+        <ShopLogo src={logoUrl} className="h-20 w-auto max-w-[12rem] object-contain" />
+        <p className="text-xs uppercase tracking-[0.18em] text-shop-accent">
+          {drop.status === "live" ? "Ao vivo" : "Encerrada"} · peça {drop.currentPosition} de{" "}
+          {drop.pieces.length}
+        </p>
       </header>
 
       <PieceView
