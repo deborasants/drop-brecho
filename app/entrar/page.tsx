@@ -1,24 +1,29 @@
-import Link from "next/link";
 import { EnterForm } from "@/components/enter-form";
 import { LojaShell } from "@/components/loja-shell";
+import { ShopLogo } from "@/components/shop-logo";
 import { getActiveDrop } from "@/lib/drop-data";
+import { getShop } from "@/lib/shop";
 import { hasEnvVars } from "@/lib/utils";
 
 export default async function EntrarPage() {
-  const drop = hasEnvVars ? await getActiveDrop() : null;
+  const [drop, shop] = hasEnvVars
+    ? await Promise.all([getActiveDrop(), getShop()])
+    : [null, null];
 
   return (
     <LojaShell dropId={drop?.id}>
-      <main className="mx-auto w-full max-w-lg px-5 py-8">
-        <Link href="/" className="text-sm uppercase tracking-[0.18em]">
-          Drop Brechó
-        </Link>
-        <h1 className="mt-4 font-serif text-5xl">Sua entrada</h1>
-        <p className="mt-3 text-shop-muted">
-          Sem senha. O nome aparece na fila e o WhatsApp só é usado pela loja para fechar a venda.
-        </p>
+      <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col px-5 py-8">
+        <div className="flex justify-center">
+          <ShopLogo src={shop?.logoUrl ?? null} className="h-36 w-auto max-w-[18rem] object-contain" />
+        </div>
         <div className="mt-8">
-          <EnterForm />
+          <h1 className="font-serif text-5xl">Sua entrada</h1>
+          <p className="mt-3 text-shop-muted">
+            Sem senha. O nome aparece na fila e o WhatsApp só é usado pela loja para fechar a venda.
+          </p>
+          <div className="mt-8">
+            <EnterForm />
+          </div>
         </div>
       </main>
     </LojaShell>

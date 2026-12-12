@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { LojaShell } from "@/components/loja-shell";
 import { Room } from "@/components/room";
-import { concealKeywords, getActiveDrop, getParticipant, getServerNow } from "@/lib/drop-data";
+import { concealKeywords, getParticipant, getRoomDrop, getServerNow } from "@/lib/drop-data";
 import { readParticipantId } from "@/lib/session";
 import { getShop } from "@/lib/shop";
 import { hasEnvVars } from "@/lib/utils";
@@ -11,11 +11,11 @@ export default async function SalaPage() {
   const participantId = await readParticipantId();
   if (!participantId) redirect("/entrar");
 
-  const [drop, me, shop, serverNow] = await Promise.all([
-    getActiveDrop(participantId),
+  const serverNow = await getServerNow();
+  const [drop, me, shop] = await Promise.all([
+    getRoomDrop(participantId, serverNow),
     getParticipant(participantId),
     getShop(),
-    getServerNow(),
   ]);
 
   if (!drop || !me) redirect("/entrar");

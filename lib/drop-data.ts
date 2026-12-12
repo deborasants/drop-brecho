@@ -346,6 +346,28 @@ export async function getActiveDrop(myId: number | null = null): Promise<ActiveD
   return toActiveDrop({ ...chosen, prep_seconds: chosen.prep_seconds ?? 300 }, pieces, queue);
 }
 
+const COUNTDOWN_WINDOW_MS = 5 * 60 * 1000;
+
+function scheduledCountdownOpen(startsAt: string, serverNow: string) {
+  const startsIn = new Date(startsAt).getTime() - new Date(serverNow).getTime();
+  return startsIn > 0 && startsIn <= COUNTDOWN_WINDOW_MS;
+}
+
+export async function getRoomDrop(myId: number | null, serverNow: string): Promise<ActiveDrop | null> {
+  const { data: drops, error } = await selectDrops(true);
+  if (error || !drops?.length) return null;
+
+  const chosen =
+    drops.find((drop) => drop.status === "live") ??
+    drops.find((drop) => drop.status === "scheduled" && scheduledCountdownOpen(drop.starts_at, serverNow)) ??
+    drops.find((drop) => drop.status === "ended") ??
+    drops.find((drop) => drop.status === "scheduled") ??
+    drops[0];
+
+  const { pieces, queue } = await loadPiecesAndQueue(chosen.id, myId);
+  return toActiveDrop({ ...chosen, prep_seconds: chosen.prep_seconds ?? 300 }, pieces, queue);
+}
+
 export async function getServerNow() {
   const { data, error } = await createServiceClient().rpc("server_now");
   if (error || !data) return new Date().toISOString();

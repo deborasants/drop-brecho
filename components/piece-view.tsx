@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PieceArt } from "@/components/piece-art";
 import { formatBRL } from "@/lib/format";
+
+const photoArrow =
+  "absolute top-1/2 z-10 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-shop-ink shadow-sm disabled:opacity-40";
 
 export type PieceViewPhoto = { src: string; alt: string };
 
@@ -77,9 +81,33 @@ export function PieceView({
             />
           )}
           {controls ? (
-            <div className="pointer-events-none absolute inset-x-2 top-1/2 z-10 flex -translate-y-1/2 items-center justify-between">
+            <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center justify-between">
               {controls}
             </div>
+          ) : null}
+          {photoCount > 1 ? (
+            <>
+              <button
+                type="button"
+                aria-label="Foto anterior"
+                disabled={current <= 1}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => setFrame((value) => Math.max(1, value - 1))}
+                className={`${photoArrow} left-3`}
+              >
+                <ChevronLeft className="size-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Próxima foto"
+                disabled={current >= photoCount}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={() => setFrame((value) => Math.min(photoCount, value + 1))}
+                className={`${photoArrow} right-3`}
+              >
+                <ChevronRight className="size-5" />
+              </button>
+            </>
           ) : null}
           {photoOnly && photoCount > 1 ? (
             <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2">
