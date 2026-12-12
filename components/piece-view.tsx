@@ -41,7 +41,7 @@ export function PieceView({
 
   return (
     <div className="space-y-4">
-      {controls ? <div className="flex items-center justify-between gap-3">{controls}</div> : null}
+      {controls ? <div className="flex justify-center">{controls}</div> : null}
       <figure className="overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-sm">
         <div
           className="relative aspect-square touch-pan-y bg-shop-wash"

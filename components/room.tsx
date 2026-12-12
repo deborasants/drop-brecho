@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { joinKeyword, leaveDrop, tickDrop, withdraw } from "@/app/actions";
+import { joinKeyword, tickDrop, withdraw } from "@/app/actions";
 import { PieceView } from "@/components/piece-view";
 import { ShopLogo } from "@/components/shop-logo";
 import { createClient } from "@/lib/supabase/client";
@@ -27,21 +26,26 @@ function PiecePager({
   viewing,
   total,
   limit,
+  live,
   onPrev,
   onNext,
 }: {
   viewing: number;
   total: number;
   limit: number;
+  live: boolean;
   onPrev: () => void;
   onNext: () => void;
 }) {
   return (
-    <>
+    <div className="flex items-center justify-center gap-3">
       <button type="button" aria-label="Peça anterior" disabled={viewing <= 1} onClick={onPrev} className={pagerArrow}>
         <ChevronLeft className="size-5" />
       </button>
-      <span className="rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs text-shop-ink shadow-sm">
+      <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-shop-accent">
+        {live ? <span className="size-1.5 shrink-0 rounded-full bg-shop-accent" aria-hidden /> : null}
+        {live ? "Ao vivo" : "Encerrada"}
+        <span aria-hidden>·</span>
         Peça {viewing} de {total}
       </span>
       <button
@@ -53,7 +57,7 @@ function PiecePager({
       >
         <ChevronRight className="size-5" />
       </button>
-    </>
+    </div>
   );
 }
 
@@ -319,6 +323,7 @@ function Live({
       viewing={viewing}
       total={drop.pieces.length}
       limit={drop.currentPosition}
+      live={drop.status === "live"}
       onPrev={goPrev}
       onNext={goNext}
     />
@@ -327,12 +332,8 @@ function Live({
   return (
     <>
     <main className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-6 pb-10 text-shop-ink lg:hidden">
-      <header className="flex flex-col items-center gap-3 text-center">
+      <header className="flex justify-center">
         <ShopLogo src={logoUrl} className="h-20 w-auto max-w-[12rem] object-contain" />
-        <p className="text-xs uppercase tracking-[0.18em] text-shop-accent">
-          {drop.status === "live" ? "Ao vivo" : "Encerrada"} · peça {drop.currentPosition} de{" "}
-          {drop.pieces.length}
-        </p>
       </header>
 
       <PieceView
@@ -456,7 +457,8 @@ function Live({
     </main>
 
     <main className="mx-auto hidden w-full max-w-6xl px-8 py-8 text-shop-ink lg:block">
-      <header className="mb-8 flex items-end justify-between gap-6">
+      <header className="mb-8 flex flex-col items-center gap-4 text-center">
+        <ShopLogo src={logoUrl} className="h-20 w-auto max-w-[12rem] object-contain" />
         <div>
           <h1 className="font-serif text-5xl leading-none">{drop.title}</h1>
           <p className="mt-2 text-shop-muted">
@@ -466,25 +468,11 @@ function Live({
               : "A palavra-chave abre a disputa."}
           </p>
         </div>
-        <div className="flex items-center gap-4 text-sm text-shop-muted">
-          <Link href="/admin" className="underline-offset-4 hover:underline">
-            Admin
-          </Link>
-          <form action={leaveDrop}>
-            <button type="submit" className="underline-offset-4 hover:underline">
-              Sair
-            </button>
-          </form>
-        </div>
       </header>
 
       <div className="grid grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_18.5rem] items-start gap-x-6 gap-y-3">
-        <div />
-        <p className="text-center text-xs uppercase tracking-[0.16em] text-shop-muted">
-          Peça {viewing} de {drop.pieces.length}
-        </p>
-        <div />
-        <div>
+        <div className="col-start-2 flex justify-center">{pager}</div>
+        <div className="col-start-1 row-start-2">
           <PieceView
             photoOnly
             name={piece.name}
@@ -493,18 +481,18 @@ function Live({
             measurements={piece.measurements}
             details={piece.details}
             mockPosition={piece.position}
-            controls={pager}
             photos={piece.photos.flatMap((photo) => (photo.url ? [{ src: photo.url, alt: photo.alt }] : []))}
           />
         </div>
 
-        <section className="rounded-[28px] border border-black/10 bg-white p-8 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#f6efe4] px-3 py-1 text-xs font-medium uppercase tracking-[0.14em] text-shop-accent">
-              <span className="size-1.5 rounded-full bg-shop-accent" />
-              {viewing === drop.currentPosition ? "Ao vivo" : "Peça anterior"}
-            </span>
-            {viewing === drop.currentPosition ? <RemainingClock target={endsAt} serverNow={serverNow} compact /> : null}
+        <section className="col-start-2 row-start-2 rounded-[28px] border border-black/10 bg-white p-8 shadow-sm">
+          <p className="text-xs uppercase tracking-[0.16em] text-shop-accent">{phaseLabel}</p>
+          <div className="mt-1">
+            {viewing === drop.currentPosition ? (
+              <RemainingClock target={endsAt} serverNow={serverNow} />
+            ) : (
+              <p className="font-serif text-4xl">—</p>
+            )}
           </div>
           <h2 className="mt-6 font-serif text-4xl leading-tight">{piece.name}</h2>
           <p className="mt-3 text-xl">{formatBRL(piece.price)}</p>
@@ -606,7 +594,7 @@ function Live({
           ) : null}
         </section>
 
-        <section className="rounded-[28px] border border-black/10 bg-white p-6 shadow-sm">
+        <section className="col-start-3 row-start-2 rounded-[28px] border border-black/10 bg-white p-6 shadow-sm">
           <h3 className="font-serif text-2xl">
             {drop.claimMode === "button" ? "Fila do Quero" : "Fila"}
           </h3>
