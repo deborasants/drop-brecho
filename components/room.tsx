@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { joinKeyword, leaveDrop, tickDrop, withdraw } from "@/app/actions";
 import { PieceView } from "@/components/piece-view";
 import { ShopLogo } from "@/components/shop-logo";
@@ -19,27 +20,38 @@ function formatRemaining(ms: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-const pagerButton =
-  "pointer-events-auto h-8 rounded-full bg-white/90 px-3 text-xs text-shop-ink shadow-sm disabled:opacity-40";
+const pagerArrow =
+  "pointer-events-auto inline-flex size-9 items-center justify-center rounded-full bg-white/90 text-shop-ink shadow-sm disabled:opacity-40";
 
 function PiecePager({
   viewing,
+  total,
   limit,
   onPrev,
   onNext,
 }: {
   viewing: number;
+  total: number;
   limit: number;
   onPrev: () => void;
   onNext: () => void;
 }) {
   return (
     <>
-      <button type="button" disabled={viewing <= 1} onClick={onPrev} className={pagerButton}>
-        Anterior
+      <button type="button" aria-label="Peça anterior" disabled={viewing <= 1} onClick={onPrev} className={pagerArrow}>
+        <ChevronLeft className="size-5" />
       </button>
-      <button type="button" disabled={viewing >= limit} onClick={onNext} className={pagerButton}>
-        Próxima
+      <span className="pointer-events-none rounded-full bg-white/90 px-3 py-1.5 text-xs text-shop-ink shadow-sm">
+        Peça {viewing} de {total}
+      </span>
+      <button
+        type="button"
+        aria-label="Próxima peça"
+        disabled={viewing >= limit}
+        onClick={onNext}
+        className={pagerArrow}
+      >
+        <ChevronRight className="size-5" />
       </button>
     </>
   );
@@ -93,7 +105,8 @@ export function Room({
 }) {
   const router = useRouter();
   const serverNowMs = new Date(serverNow).getTime();
-  const withinCountdown = new Date(drop.startsAt).getTime() - serverNowMs <= FIVE_MINUTES;
+  const startsIn = new Date(drop.startsAt).getTime() - serverNowMs;
+  const withinCountdown = startsIn > 0 && startsIn <= FIVE_MINUTES;
   const target =
     drop.status === "scheduled" && withinCountdown
       ? drop.startsAt
@@ -147,14 +160,13 @@ export function Room({
   }
 
   if (drop.status === "scheduled" && !withinCountdown) {
-    return <Waiting drop={drop} me={me} logoUrl={logoUrl} />;
+    return <Waiting drop={drop} logoUrl={logoUrl} />;
   }
 
   if (drop.status === "scheduled" || (drop.status === "live" && drop.phase === "waiting")) {
     return (
       <CountdownScreen
         title={drop.title}
-        me={me}
         logoUrl={logoUrl}
         target={target}
         serverNow={serverNow}
@@ -172,21 +184,19 @@ export function Room({
 
 function CountdownScreen({
   title,
-  me,
   logoUrl,
   target,
   serverNow,
   hint,
 }: {
   title: string;
-  me: Participant;
   logoUrl: string | null;
   target: string | null;
   serverNow: string;
   hint: string;
 }) {
   return (
-    <Stage title={title} me={me} logoUrl={logoUrl}>
+    <Stage title={title} logoUrl={logoUrl}>
       <p className="text-sm uppercase tracking-[0.2em] text-shop-accent">Começa em</p>
       <RemainingClock target={target} serverNow={serverNow} hero />
       <p className="text-shop-muted">{hint}</p>
@@ -194,9 +204,9 @@ function CountdownScreen({
   );
 }
 
-function Waiting({ drop, me, logoUrl }: { drop: ActiveDrop; me: Participant; logoUrl: string | null }) {
+function Waiting({ drop, logoUrl }: { drop: ActiveDrop; logoUrl: string | null }) {
   return (
-    <Stage title={drop.title} me={me} logoUrl={logoUrl}>
+    <Stage title={drop.title} logoUrl={logoUrl}>
       <p className="text-sm uppercase tracking-[0.2em] text-shop-accent">Próximo drop</p>
       <h2 className="font-serif text-4xl capitalize">{formatWhen(drop.scheduledFor)}</h2>
       <p className="text-shop-muted">
@@ -265,7 +275,6 @@ function Live({
   }, [drop.currentPosition, drop.phase]);
 
   const piece = drop.pieces.find((item) => item.position === viewing) ?? drop.pieces[0];
-  const livePiece = drop.pieces.find((item) => item.position === drop.currentPosition);
   const queue = useMemo(
     () => drop.queue.filter((entry) => entry.pieceId === piece?.id),
     [drop.queue, piece?.id],
@@ -302,10 +311,15 @@ function Live({
     setFollowing(next === drop.currentPosition);
   }
 
-  const pager =
-    drop.pieces.length > 1 ? (
-      <PiecePager viewing={viewing} limit={drop.currentPosition} onPrev={goPrev} onNext={goNext} />
-    ) : null;
+  const pager = (
+    <PiecePager
+      viewing={viewing}
+      total={drop.pieces.length}
+      limit={drop.currentPosition}
+      onPrev={goPrev}
+      onNext={goNext}
+    />
+  );
 
   return (
     <>
@@ -317,7 +331,6 @@ function Live({
             {drop.status === "live" ? "Ao vivo" : "Encerrada"} · peça {drop.currentPosition} de{" "}
             {drop.pieces.length}
           </p>
-          <h1 className="mt-1 font-serif text-3xl leading-tight">{drop.title}</h1>
         </div>
         <form action={leaveDrop}>
           <button type="submit" className="text-sm text-shop-muted underline underline-offset-2">
@@ -325,17 +338,6 @@ function Live({
           </button>
         </form>
       </header>
-
-      {viewing !== drop.currentPosition ? (
-        <button
-          type="button"
-          onClick={() => setFollowing(true)}
-          className="rounded-2xl bg-shop-ink px-4 py-3 text-left text-sm text-white"
-        >
-          Você está na peça {viewing}. Ao vivo é a {drop.currentPosition}
-          {livePiece ? `, ${livePiece.name}` : ""}. Voltar.
-        </button>
-      ) : null}
 
       <PieceView
         name={piece.name}
@@ -396,13 +398,7 @@ function Live({
                 A palavra-chave é:{" "}
                 <span className="font-serif text-3xl text-shop-ink">{piece.keyword}</span>
               </p>
-            ) : (
-              <p className="text-sm text-shop-muted">
-                {reading
-                  ? "A palavra-chave aparece quando a disputa começar."
-                  : "A palavra-chave aparece na disputa desta peça."}
-              </p>
-            )}
+            ) : null}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <input
                 value={keyword}
@@ -486,17 +482,6 @@ function Live({
         </div>
       </header>
 
-      {viewing !== drop.currentPosition ? (
-        <button
-          type="button"
-          onClick={() => setFollowing(true)}
-          className="mb-6 w-full rounded-2xl bg-shop-ink px-4 py-3 text-left text-sm text-white"
-        >
-          Você está na peça {viewing}. Ao vivo é a {drop.currentPosition}
-          {livePiece ? `, ${livePiece.name}` : ""}. Voltar.
-        </button>
-      ) : null}
-
       <div className="grid grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_18.5rem] items-start gap-x-6 gap-y-3">
         <div />
         <p className="text-center text-xs uppercase tracking-[0.16em] text-shop-muted">
@@ -562,13 +547,7 @@ function Live({
                   A palavra-chave é:{" "}
                   <span className="font-serif text-3xl text-shop-ink">{piece.keyword}</span>
                 </p>
-              ) : (
-                <p className="text-sm text-shop-muted">
-                  {reading
-                    ? "A palavra-chave aparece quando a disputa começar."
-                    : "A palavra-chave aparece na disputa desta peça."}
-                </p>
-              )}
+              ) : null}
               <div className="flex items-center gap-3">
                 <input
                   value={keyword}
@@ -646,12 +625,29 @@ function Live({
               {queue.map((entry) => {
                 const first = entry.rank === 1 && entry.status === "waiting";
                 const gray = entry.status === "withdrawn";
+                if (first) {
+                  return (
+                    <li
+                      key={entry.id}
+                      className="flex items-center gap-3 rounded-2xl bg-shop-accent px-3 py-3 text-white"
+                    >
+                      <span className="inline-flex h-7 min-w-8 items-center justify-center rounded-full bg-white px-2 text-sm font-medium text-shop-accent">
+                        1º
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">
+                        {entry.displayName}
+                        {entry.mine ? " (você)" : ""}
+                      </span>
+                      <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-xs">1ª</span>
+                    </li>
+                  );
+                }
                 return (
                   <li
                     key={entry.id}
-                    className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${first ? "bg-[#f6efe4]" : ""} ${gray ? "text-[#8a817a]" : ""}`}
+                    className={`flex items-center gap-3 rounded-2xl px-2 py-2 ${gray ? "text-[#8a817a]" : ""}`}
                   >
-                    <span className={`w-8 shrink-0 text-sm ${first ? "font-medium text-shop-accent" : "text-shop-muted"}`}>
+                    <span className="w-8 shrink-0 text-sm text-shop-muted">
                       {entry.rank ? `${entry.rank}º` : "—"}
                     </span>
                     <span className={`min-w-0 flex-1 truncate ${gray ? "line-through" : ""}`}>
@@ -681,13 +677,28 @@ function QueueList({ queue }: { queue: QueueCard[] }) {
         <ol className="mt-3 space-y-2">
           {queue.map((entry) => {
             const gray = entry.status === "withdrawn";
-            const first = entry.rank === 1;
+            const first = entry.rank === 1 && entry.status === "waiting";
+            if (first) {
+              return (
+                <li
+                  key={entry.id}
+                  className="flex items-center gap-3 rounded-2xl bg-shop-accent px-3 py-3 text-white"
+                >
+                  <span className="inline-flex h-7 min-w-8 items-center justify-center rounded-full bg-white px-2 text-sm font-medium text-shop-accent">
+                    1º
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {entry.displayName}
+                    {entry.mine ? " (você)" : ""}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-xs">1ª</span>
+                </li>
+              );
+            }
             return (
               <li
                 key={entry.id}
-                className={`flex items-center justify-between rounded-2xl border px-3 py-3 ${
-                  first ? "border-shop-accent bg-shop-wash" : "border-black/10 bg-white"
-                } ${gray ? "text-[#8a817a]" : ""}`}
+                className={`flex items-center justify-between rounded-2xl border border-black/10 bg-white px-3 py-3 ${gray ? "text-[#8a817a]" : ""}`}
               >
                 <div>
                   <p className={gray ? "line-through" : "font-medium"}>
@@ -701,7 +712,6 @@ function QueueList({ queue }: { queue: QueueCard[] }) {
                     {entry.status === "called" ? " · chamada no WhatsApp" : ""}
                   </p>
                 </div>
-                {first ? <span className="text-xs uppercase tracking-wide text-shop-accent">1ª</span> : null}
               </li>
             );
           })}
@@ -713,29 +723,22 @@ function QueueList({ queue }: { queue: QueueCard[] }) {
 
 function Stage({
   title,
-  me,
   logoUrl,
   children,
 }: {
   title: string;
-  me?: Participant;
   logoUrl?: string | null;
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-lg flex-col justify-center gap-4 px-5 py-10">
-      <div className="flex items-center justify-between">
-        <ShopLogo src={logoUrl ?? null} />
-        {me ? (
-          <form action={leaveDrop}>
-            <button type="submit" className="text-sm underline">
-              Sair
-            </button>
-          </form>
-        ) : null}
+    <main className="mx-auto flex w-full max-w-lg flex-col px-5 py-8">
+      <div className="flex justify-center">
+        <ShopLogo src={logoUrl ?? null} className="h-36 w-auto max-w-[18rem] object-contain" />
       </div>
-      <p className="text-shop-muted">{title}</p>
-      {children}
+      <div className="mt-8 flex flex-col gap-4">
+        <p className="text-shop-muted">{title}</p>
+        {children}
+      </div>
     </main>
   );
 }

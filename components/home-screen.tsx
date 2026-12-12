@@ -63,13 +63,12 @@ export function HomeScreen({
   }
 
   return (
-    <main className="fixed inset-0 flex flex-col overflow-hidden px-5 py-8">
+    <main className="mx-auto flex w-full max-w-lg flex-col px-5 py-8">
       <div className="flex justify-center">
-        <ShopLogo src={logoUrl} className="h-28 w-auto max-w-[16rem] object-contain" />
+        <ShopLogo src={logoUrl} className="h-36 w-auto max-w-[18rem] object-contain" />
       </div>
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <div className="w-full max-w-lg text-shop-ink">
-          <section className="rounded-[28px] border border-black/10 bg-white p-5 shadow-sm">
+      <div className="mt-8 text-shop-ink">
+        <section className="rounded-[28px] border border-black/10 bg-white p-5 shadow-sm">
           <p className="text-xs uppercase tracking-[0.16em] text-shop-accent">Próximo drop</p>
           <h2 className="mt-2 font-serif text-3xl capitalize">
             {drop ? formatWhen(drop.scheduledFor) : "Data a definir"}
@@ -85,12 +84,10 @@ export function HomeScreen({
               Grupo do WhatsApp
             </a>
           ) : null}
-          </section>
-
-          <Link href="/admin" className="mt-6 block text-center text-sm text-shop-muted underline">
-            Área da loja
-          </Link>
-        </div>
+        </section>
+        <Link href="/admin" className="mt-6 block text-center text-sm text-shop-muted underline">
+          Área da loja
+        </Link>
       </div>
     </main>
   );
