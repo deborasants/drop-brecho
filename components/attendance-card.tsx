@@ -325,7 +325,7 @@ function PieceDetails({ piece }: { piece: BoardCard["pieces"][number] }) {
       {photos.length > 0 ? (
         <div className="flex flex-wrap gap-2 pt-1">
           {photos.map((photo) => (
-            <img key={photo.src} src={photo.src} alt={photo.alt} className="h-24 w-[4.8rem] rounded-xl object-cover" />
+            <img key={photo.src} src={photo.src} alt={photo.alt} className="h-24 w-24 rounded-xl object-cover" />
           ))}
         </div>
       ) : null}

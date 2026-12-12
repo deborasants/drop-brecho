@@ -32,7 +32,7 @@ export function PieceArt({
       src={mock}
       alt={label}
       width={800}
-      height={1000}
+      height={800}
       className="h-full w-full object-cover"
       sizes="(max-width: 512px) 100vw, 512px"
       priority={frame === 1}

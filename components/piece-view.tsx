@@ -41,7 +41,7 @@ export function PieceView({
     <div className="space-y-4">
       <figure className="overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-sm">
         <div
-          className="relative aspect-[4/5] touch-pan-y bg-shop-wash"
+          className="relative aspect-square touch-pan-y bg-shop-wash"
           onPointerDown={(event) => {
             if (event.button !== 0 || photoCount < 2) return;
             try {

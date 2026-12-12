@@ -41,13 +41,13 @@ function PhotoPicker({
         />
       </label>
       <p className="text-xs text-shop-muted">
-        Tamanho ideal: 800 × 1000 px, proporção 4:5. Escolha várias de uma vez ou adicione uma por vez.
+        Tamanho ideal: 800 × 800 px, proporção 1:1. Escolha várias de uma vez ou adicione uma por vez.
       </p>
       {drafts.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
           {drafts.map((photo, index) => (
             <li key={photo.id} className="space-y-1">
-              <img src={photo.url} alt="" className="h-24 w-[4.8rem] rounded-xl object-cover" />
+              <img src={photo.url} alt="" className="h-24 w-24 rounded-xl object-cover" />
               <button
                 type="button"
                 onClick={() => onRemove(photo.id)}
@@ -365,7 +365,7 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
               key={photo.src}
               src={photo.src}
               alt={photo.alt}
-              className="h-24 w-[4.8rem] rounded-xl object-cover"
+              className="h-24 w-24 rounded-xl object-cover"
             />
           ))}
         </div>
