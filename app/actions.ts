@@ -247,6 +247,19 @@ function revalidateAdminDrop(dropId?: number) {
   if (dropId) revalidatePath(`/admin/roupas/${dropId}`);
 }
 
+function optionalGroupUrl(value: string): { ok: true; url: string } | { ok: false; error: string } {
+  if (!value) return { ok: true, url: "" };
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return { ok: false, error: "O link do grupo precisa começar com https." };
+    }
+    return { ok: true, url: value };
+  } catch {
+    return { ok: false, error: "O link do grupo não parece um endereço." };
+  }
+}
+
 function durationsFrom(formData: FormData) {
   const prepMinutes = Number(formData.get("prepMinutes"));
   const readSeconds = Number(formData.get("readSeconds"));
@@ -273,9 +286,9 @@ export async function saveDrop(formData: FormData) {
   const durations = durationsFrom(formData);
   const scheduledRaw = String(formData.get("scheduledFor") ?? "");
 
-  if (!title || !whatsappGroupUrl) {
-    return fail("Preencha título e link do grupo.");
-  }
+  const groupUrl = optionalGroupUrl(whatsappGroupUrl);
+  if (!title) return fail("Preencha o título.");
+  if (!groupUrl.ok) return fail(groupUrl.error);
   if (!durations) {
     return fail("Contagem regressiva em minutos inteiros, no mínimo 1. Leitura e disputa com no mínimo 5 segundos.");
   }
@@ -291,7 +304,7 @@ export async function saveDrop(formData: FormData) {
   const patch: Record<string, string | number> = {
     title,
     claim_mode: claimMode,
-    whatsapp_group_url: whatsappGroupUrl,
+    whatsapp_group_url: groupUrl.url,
     prep_seconds: prepSeconds,
     read_seconds: readSeconds,
     dispute_seconds: disputeSeconds,
@@ -372,8 +385,9 @@ export async function createDrop(formData: FormData) {
   const scheduledRaw = String(formData.get("scheduledFor") ?? "");
   const durations = durationsFrom(formData);
 
+  const groupUrl = optionalGroupUrl(whatsappGroupUrl);
   if (!title) return fail("Preencha o título.");
-  if (!whatsappGroupUrl) return fail("Preencha o link do grupo.");
+  if (!groupUrl.ok) return fail(groupUrl.error);
   if (!scheduledRaw || Number.isNaN(new Date(scheduledRaw).getTime())) {
     return fail("Escolha a data do drop.");
   }
@@ -391,7 +405,7 @@ export async function createDrop(formData: FormData) {
       starts_at: scheduled,
       status: "scheduled",
       phase: "waiting",
-      whatsapp_group_url: whatsappGroupUrl,
+      whatsapp_group_url: groupUrl.url,
       keyword: "quero",
       claim_mode: claimMode,
       prep_seconds: prepSeconds,
@@ -476,28 +490,43 @@ async function savePiecePhotos(
   startAt: number,
 ) {
   const supabase = createServiceClient();
+  const ready: { file: File; position: number; extension: string }[] = [];
   let position = startAt;
   for (const entry of files) {
     if (!(entry instanceof File) || entry.size === 0) continue;
     const extension = photoExtension(entry);
     if (!extension) return "As fotos precisam ser PNG, JPG ou WebP.";
     if (entry.size > 5 * 1024 * 1024) return "Cada foto pode ter no máximo 5 MB.";
-    const path = `${pieceId}/${position}.${extension}`;
-    const { error: uploadError } = await supabase.storage.from("pieces").upload(path, entry, {
-      upsert: true,
-      contentType: entry.type,
-      cacheControl: "3600",
-    });
-    if (uploadError) return uploadError.message;
-    const { error } = await supabase.from("piece_photos").insert({
-      piece_id: pieceId,
-      position,
-      alt: entry.name || "Foto",
-      storage_path: path,
-    });
-    if (error) return error.message;
+    ready.push({ file: entry, position, extension });
     position += 1;
   }
+  if (ready.length === 0) return null;
+
+  let uploaded: { piece_id: number; position: number; alt: string; storage_path: string }[];
+  try {
+    uploaded = await Promise.all(
+      ready.map(async ({ file, position: photoPosition, extension }) => {
+        const path = `${pieceId}/${photoPosition}.${extension}`;
+        const { error } = await supabase.storage.from("pieces").upload(path, file, {
+          upsert: true,
+          contentType: file.type,
+          cacheControl: "86400",
+        });
+        if (error) throw new Error(error.message);
+        return {
+          piece_id: pieceId,
+          position: photoPosition,
+          alt: file.name || "Foto",
+          storage_path: path,
+        };
+      }),
+    );
+  } catch (error) {
+    return error instanceof Error ? error.message : "Não consegui enviar as fotos.";
+  }
+
+  const { error } = await supabase.from("piece_photos").insert(uploaded);
+  if (error) return error.message;
   return null;
 }
 
@@ -525,15 +554,17 @@ export async function savePiece(formData: FormData) {
       .eq("drop_id", dropId);
     if (error) return fail(error.message);
   } else {
-    const { data: last } = await supabase
-      .from("pieces")
-      .select("position")
-      .eq("drop_id", dropId)
-      .order("position", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const [{ data: last }, { data: drop }] = await Promise.all([
+      supabase
+        .from("pieces")
+        .select("position")
+        .eq("drop_id", dropId)
+        .order("position", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase.from("drops").select("claim_mode").eq("id", dropId).maybeSingle(),
+    ]);
     const position = (last?.position ?? 0) + 1;
-    const { data: drop } = await supabase.from("drops").select("claim_mode").eq("id", dropId).maybeSingle();
     let keyword: string | null = null;
     if (drop?.claim_mode === "keyword") {
       const { data: existing } = await supabase.from("pieces").select("keyword").eq("drop_id", dropId);
@@ -555,8 +586,8 @@ export async function savePiece(formData: FormData) {
 
 export async function addPiecePhoto(pieceId: number, dropId: number, formData: FormData) {
   await requireAdmin();
-  const file = formData.get("photo");
-  if (!(file instanceof File) || file.size === 0) return ok();
+  const files = formData.getAll("photo");
+  if (!files.some((file) => file instanceof File && file.size > 0)) return ok();
 
   const supabase = createServiceClient();
   const { data: piece } = await supabase
@@ -574,7 +605,7 @@ export async function addPiecePhoto(pieceId: number, dropId: number, formData: F
     .order("position", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const photoError = await savePiecePhotos(pieceId, [file], (lastPhoto?.position ?? 0) + 1);
+  const photoError = await savePiecePhotos(pieceId, files, (lastPhoto?.position ?? 0) + 1);
   if (photoError) return fail(photoError);
   revalidateAdminDrop(dropId);
   return ok();
@@ -591,9 +622,11 @@ export async function deletePiece(pieceId: number, dropId: number) {
     .select("id")
     .eq("drop_id", dropId)
     .order("position");
-  for (const [index, piece] of (remaining ?? []).entries()) {
-    await supabase.from("pieces").update({ position: index + 1 }).eq("id", piece.id);
-  }
+  await Promise.all(
+    (remaining ?? []).map((piece, index) =>
+      supabase.from("pieces").update({ position: index + 1 }).eq("id", piece.id),
+    ),
+  );
 
   revalidateAdminDrop(dropId);
   return ok();

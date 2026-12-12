@@ -19,6 +19,32 @@ function formatRemaining(ms: number) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+const pagerButton =
+  "pointer-events-auto h-8 rounded-full bg-white/90 px-3 text-xs text-shop-ink shadow-sm disabled:opacity-40";
+
+function PiecePager({
+  viewing,
+  limit,
+  onPrev,
+  onNext,
+}: {
+  viewing: number;
+  limit: number;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  return (
+    <>
+      <button type="button" disabled={viewing <= 1} onClick={onPrev} className={pagerButton}>
+        Anterior
+      </button>
+      <button type="button" disabled={viewing >= limit} onClick={onNext} className={pagerButton}>
+        Próxima
+      </button>
+    </>
+  );
+}
+
 function RemainingClock({
   target,
   serverNow,
@@ -176,14 +202,16 @@ function Waiting({ drop, me, logoUrl }: { drop: ActiveDrop; me: Participant; log
       <p className="text-shop-muted">
         A contagem de 5 minutos aparece perto do horário. Sua entrada fica salva neste aparelho.
       </p>
-      <a
-        href={drop.whatsappGroupUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex h-12 items-center justify-center rounded-full bg-shop-ink px-5 text-white"
-      >
-        Grupo do WhatsApp
-      </a>
+      {drop.whatsappGroupUrl ? (
+        <a
+          href={drop.whatsappGroupUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-12 items-center justify-center rounded-full bg-shop-ink px-5 text-white"
+        >
+          Grupo do WhatsApp
+        </a>
+      ) : null}
     </Stage>
   );
 }
@@ -194,14 +222,16 @@ function Ended({ drop, logoUrl }: { drop: ActiveDrop; logoUrl: string | null }) 
       <p className="text-sm uppercase tracking-[0.2em] text-shop-accent">Encerrado</p>
       <h2 className="font-serif text-5xl">O drop acabou</h2>
       <p className="text-shop-muted">As peças desta rodada já passaram. O histórico fica com a loja.</p>
-      <a
-        href={drop.whatsappGroupUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex h-12 items-center justify-center rounded-full bg-shop-ink px-5 text-white"
-      >
-        Falar no grupo
-      </a>
+      {drop.whatsappGroupUrl ? (
+        <a
+          href={drop.whatsappGroupUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-12 items-center justify-center rounded-full bg-shop-ink px-5 text-white"
+        >
+          Falar no grupo
+        </a>
+      ) : null}
     </Stage>
   );
 }
@@ -261,6 +291,22 @@ function Live({
     .filter(Boolean)
     .join(". ");
 
+  function goPrev() {
+    setFollowing(false);
+    setViewing((value) => Math.max(1, value - 1));
+  }
+
+  function goNext() {
+    const next = Math.min(drop.currentPosition, viewing + 1);
+    setViewing(next);
+    setFollowing(next === drop.currentPosition);
+  }
+
+  const pager =
+    drop.pieces.length > 1 ? (
+      <PiecePager viewing={viewing} limit={drop.currentPosition} onPrev={goPrev} onNext={goNext} />
+    ) : null;
+
   return (
     <>
     <main className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-6 pb-10 text-shop-ink lg:hidden">
@@ -298,34 +344,9 @@ function Live({
         measurements={piece.measurements}
         details={piece.details}
         mockPosition={piece.position}
+        controls={pager}
         photos={piece.photos.flatMap((photo) => (photo.url ? [{ src: photo.url, alt: photo.alt }] : []))}
       />
-
-      <div className="flex gap-3">
-        <button
-          type="button"
-          disabled={viewing <= 1}
-          onClick={() => {
-            setFollowing(false);
-            setViewing((value) => Math.max(1, value - 1));
-          }}
-          className="h-11 flex-1 rounded-full border border-black/15 text-shop-muted disabled:opacity-40"
-        >
-          Anterior
-        </button>
-        <button
-          type="button"
-          disabled={viewing >= drop.currentPosition}
-          onClick={() => {
-            const next = Math.min(drop.currentPosition, viewing + 1);
-            setViewing(next);
-            setFollowing(next === drop.currentPosition);
-          }}
-          className="h-11 flex-1 rounded-full border border-black/15 text-shop-muted disabled:opacity-40"
-        >
-          Próxima
-        </button>
-      </div>
 
       <section className="rounded-[28px] border border-black/10 bg-white p-5 shadow-sm">
         <div className="flex items-end justify-between gap-3">
@@ -491,35 +512,9 @@ function Live({
             measurements={piece.measurements}
             details={piece.details}
             mockPosition={piece.position}
+            controls={pager}
             photos={piece.photos.flatMap((photo) => (photo.url ? [{ src: photo.url, alt: photo.alt }] : []))}
           />
-          {drop.pieces.length > 1 ? (
-            <div className="mt-3 flex gap-3">
-              <button
-                type="button"
-                disabled={viewing <= 1}
-                onClick={() => {
-                  setFollowing(false);
-                  setViewing((value) => Math.max(1, value - 1));
-                }}
-                className="h-10 flex-1 rounded-full border border-black/15 text-sm text-shop-muted disabled:opacity-40"
-              >
-                Anterior
-              </button>
-              <button
-                type="button"
-                disabled={viewing >= drop.currentPosition}
-                onClick={() => {
-                  const next = Math.min(drop.currentPosition, viewing + 1);
-                  setViewing(next);
-                  setFollowing(next === drop.currentPosition);
-                }}
-                className="h-10 flex-1 rounded-full border border-black/15 text-sm text-shop-muted disabled:opacity-40"
-              >
-                Próxima
-              </button>
-            </div>
-          ) : null}
         </div>
 
         <section className="rounded-[28px] border border-black/10 bg-white p-8 shadow-sm">
@@ -730,11 +725,7 @@ function Stage({
   return (
     <main className="mx-auto flex min-h-[70vh] w-full max-w-lg flex-col justify-center gap-4 px-5 py-10">
       <div className="flex items-center justify-between">
-        {logoUrl ? (
-          <ShopLogo src={logoUrl} />
-        ) : (
-          <p className="text-sm uppercase tracking-[0.2em]">Drop Brechó</p>
-        )}
+        <ShopLogo src={logoUrl ?? null} />
         {me ? (
           <form action={leaveDrop}>
             <button type="submit" className="text-sm underline">

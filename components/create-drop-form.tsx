@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createDrop } from "@/app/actions";
 import { AdminCard } from "@/components/admin-card";
+import { BlockCredentialFill } from "@/components/block-credential-fill";
 import { ClaimModeField } from "@/components/claim-mode-field";
 
 const field =
@@ -15,6 +16,7 @@ export function CreateDropForm() {
   return (
     <AdminCard>
       <form
+        autoComplete="off"
         className="grid gap-4"
         onSubmit={async (event) => {
           event.preventDefault();
@@ -29,16 +31,19 @@ export function CreateDropForm() {
           setPending(false);
         }}
       >
+        <BlockCredentialFill />
         <label className="space-y-1">
           <span className="text-sm">Título</span>
-          <input name="title" required className={field} placeholder="Drop de sábado" />
+          <input name="title" required autoComplete="off" className={field} placeholder="Drop de sábado" />
         </label>
         <ClaimModeField defaultValue="button" />
         <label className="space-y-1">
-          <span className="text-sm">Link do grupo de WhatsApp</span>
+          <span className="text-sm">
+            Link do grupo de WhatsApp <span className="text-shop-muted">(opcional)</span>
+          </span>
           <input
             name="whatsappGroupUrl"
-            required
+            autoComplete="off"
             placeholder="https://chat.whatsapp.com/..."
             className={field}
           />

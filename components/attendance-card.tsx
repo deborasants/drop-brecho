@@ -15,6 +15,7 @@ import {
   setPieceFulfillment,
   choosePieceDestination,
 } from "@/app/attendance-actions";
+import { PhotoImg } from "@/components/photo-img";
 import {
   ATTENDANCE_LIMIT_MS,
   EVENT_LABEL,
@@ -325,7 +326,13 @@ function PieceDetails({ piece }: { piece: BoardCard["pieces"][number] }) {
       {photos.length > 0 ? (
         <div className="flex flex-wrap gap-2 pt-1">
           {photos.map((photo) => (
-            <img key={photo.src} src={photo.src} alt={photo.alt} className="h-24 w-24 rounded-xl object-cover" />
+            <PhotoImg
+              key={photo.src}
+              src={photo.src}
+              alt={photo.alt}
+              width={240}
+              className="h-24 w-24 rounded-xl object-cover"
+            />
           ))}
         </div>
       ) : null}

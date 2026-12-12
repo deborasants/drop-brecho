@@ -154,7 +154,7 @@ function photoPublicUrl(path: string | null | undefined) {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/pieces/${path}`;
 }
 
-async function loadPiecesAndQueue(dropId: number, myId: number | null) {
+async function loadPiecesAndQueue(dropId: number, myId: number | null, withQueue = true) {
   const supabase = createServiceClient();
   const rich =
     "id, position, name, price, size, measurements, details, keyword, piece_photos(position, alt, storage_path)";
@@ -210,6 +210,8 @@ async function loadPiecesAndQueue(dropId: number, myId: number | null) {
         })),
     };
   });
+
+  if (!withQueue) return { pieces, queue: [] as QueueCard[] };
 
   const pieceIds = pieces.map((piece) => piece.id);
   const { data: queueRows } = pieceIds.length
@@ -301,14 +303,29 @@ async function readDropRows(orderDesc: boolean, dropId?: number) {
   return { data, error: result.error };
 }
 
+export async function getDropSummary(dropId: number): Promise<DropSummary | null> {
+  const { data, error } = await readDropRows(false, dropId);
+  const row = data[0];
+  if (error || !row) return null;
+  return {
+    id: row.id,
+    title: row.title,
+    scheduledFor: row.scheduled_for,
+    startsAt: row.starts_at,
+    status: row.status,
+    phase: row.phase,
+  };
+}
+
 export async function getDropById(
   dropId: number,
   myId: number | null = null,
+  withQueue = true,
 ): Promise<ActiveDrop | null> {
   const { data, error } = await readDropRows(false, dropId);
   const row = data[0];
   if (error || !row) return null;
-  const { pieces, queue } = await loadPiecesAndQueue(row.id, myId);
+  const { pieces, queue } = await loadPiecesAndQueue(row.id, myId, withQueue);
   return toActiveDrop(row, pieces, queue);
 }
 

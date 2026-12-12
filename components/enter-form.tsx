@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { enterDrop } from "@/app/actions";
+import { BlockCredentialFill } from "@/components/block-credential-fill";
 
 export function EnterForm() {
   const [error, setError] = useState<string | null>(null);
@@ -9,6 +10,7 @@ export function EnterForm() {
 
   return (
     <form
+      autoComplete="off"
       className="space-y-4"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -21,6 +23,7 @@ export function EnterForm() {
         }
       }}
     >
+      <BlockCredentialFill />
       <label className="block space-y-1">
         <span className="text-sm">Nome</span>
         <input

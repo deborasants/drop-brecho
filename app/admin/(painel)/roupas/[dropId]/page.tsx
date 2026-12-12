@@ -18,7 +18,7 @@ export default async function DropClothesPage({
   const dropId = Number(raw);
   if (!Number.isFinite(dropId) || dropId <= 0) notFound();
 
-  const drop = await getDropById(dropId);
+  const drop = await getDropById(dropId, null, false);
   if (drop?.status === "ended") redirect(`/admin/fila/${drop.id}`);
   if (!drop) {
     return (

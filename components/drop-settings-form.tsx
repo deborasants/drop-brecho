@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveDrop, startDrop } from "@/app/actions";
 import { ClaimModeField } from "@/components/claim-mode-field";
+import { BlockCredentialFill } from "@/components/block-credential-fill";
 import { DeleteDropButton } from "@/components/delete-drop-button";
 import type { ActiveDrop } from "@/lib/drop-data";
 
@@ -24,6 +25,7 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
 
   return (
     <form
+      autoComplete="off"
       className="grid gap-4 rounded-[24px] border border-black/10 bg-white p-5"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -39,15 +41,24 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
         }
       }}
     >
+      <BlockCredentialFill />
       <input type="hidden" name="id" value={drop.id} />
       <label className="space-y-1">
         <span className="text-sm">Título</span>
-        <input name="title" defaultValue={drop.title} className={field} />
+        <input name="title" autoComplete="off" defaultValue={drop.title} className={field} />
       </label>
       <ClaimModeField key={`${drop.id}-${drop.claimMode}`} defaultValue={drop.claimMode} />
       <label className="space-y-1">
-        <span className="text-sm">Link do grupo de WhatsApp</span>
-        <input name="whatsappGroupUrl" defaultValue={drop.whatsappGroupUrl} className={field} />
+        <span className="text-sm">
+          Link do grupo de WhatsApp <span className="text-shop-muted">(opcional)</span>
+        </span>
+        <input
+          name="whatsappGroupUrl"
+          autoComplete="off"
+          defaultValue={drop.whatsappGroupUrl}
+          placeholder="https://chat.whatsapp.com/..."
+          className={field}
+        />
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="space-y-1">

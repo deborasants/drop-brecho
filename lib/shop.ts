@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { cache, type CSSProperties } from "react";
 import { createServiceClient } from "@/lib/supabase/service";
 
 export type Shop = {
@@ -34,7 +34,7 @@ export function parseShopColor(value: string): string | null {
   return HEX.test(expanded) ? expanded : null;
 }
 
-export async function getShop(): Promise<Shop> {
+export const getShop = cache(async function getShop(): Promise<Shop> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return DEFAULT_SHOP;
   }
@@ -65,4 +65,4 @@ export async function getShop(): Promise<Shop> {
   } catch {
     return DEFAULT_SHOP;
   }
-}
+});

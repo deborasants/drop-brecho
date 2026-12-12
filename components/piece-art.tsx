@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { PhotoImg } from "@/components/photo-img";
 
 const mockPhotos: Record<number, [string, string]> = {
   1: ["/pieces/piece-1.jpg", "/pieces/piece-1b.jpg"],
@@ -21,7 +22,9 @@ export function PieceArt({
   src?: string | null;
 }) {
   if (src) {
-    return <img src={src} alt={label} className="h-full w-full object-cover" />;
+    return (
+      <PhotoImg src={src} alt={label} width={1200} loading="eager" className="h-full w-full object-cover" />
+    );
   }
 
   const photos = mockPhotos[((piece - 1) % 6) + 1];

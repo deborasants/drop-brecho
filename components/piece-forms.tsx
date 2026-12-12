@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addPiecePhoto, deletePiece, movePiece, savePiece } from "@/app/actions";
+import { PhotoImg } from "@/components/photo-img";
+import { shrinkPhoto } from "@/lib/shrink-photo";
 import { AdminCard } from "@/components/admin-card";
+import { BlockCredentialFill } from "@/components/block-credential-fill";
 import { PieceView, type PieceViewPhoto } from "@/components/piece-view";
 import type { Piece } from "@/lib/drop-data";
 import { formatBRL } from "@/lib/format";
@@ -41,7 +44,7 @@ function PhotoPicker({
         />
       </label>
       <p className="text-xs text-shop-muted">
-        Tamanho ideal: 800 × 800 px, proporção 1:1. Escolha várias de uma vez ou adicione uma por vez.
+        Tamanho ideal: 800 × 800 px, proporção 1:1. Fotos grandes são reduzidas antes do envio.
       </p>
       {drafts.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
@@ -74,13 +77,21 @@ function useDraftPhotos() {
     };
   }, []);
 
-  function add(files: File[]) {
-    const next = files.map((file) => ({
-      id: crypto.randomUUID(),
-      file,
-      url: URL.createObjectURL(file),
-    }));
-    setDrafts((current) => [...current, ...next]);
+  const [preparing, setPreparing] = useState(false);
+
+  async function add(files: File[]) {
+    setPreparing(true);
+    try {
+      const next = await Promise.all(
+        files.map(async (file) => {
+          const shrunk = await shrinkPhoto(file);
+          return { id: crypto.randomUUID(), file: shrunk, url: URL.createObjectURL(shrunk) };
+        }),
+      );
+      setDrafts((current) => [...current, ...next]);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function remove(id: string) {
@@ -96,7 +107,7 @@ function useDraftPhotos() {
     setDrafts([]);
   }
 
-  return { drafts, add, remove, clear };
+  return { drafts, preparing, add, remove, clear };
 }
 
 function PiecePreview({
@@ -163,19 +174,17 @@ function readPiece(form: HTMLFormElement, photos: PieceViewPhoto[]) {
 }
 
 async function uploadDrafts(pieceId: number, dropId: number, drafts: DraftPhoto[]) {
-  for (const photo of drafts) {
-    const body = new FormData();
-    body.set("photo", photo.file);
-    const result = await addPiecePhoto(pieceId, dropId, body);
-    if (result?.error) return result.error;
-  }
-  return null;
+  if (drafts.length === 0) return null;
+  const body = new FormData();
+  for (const photo of drafts) body.append("photo", photo.file);
+  const result = await addPiecePhoto(pieceId, dropId, body);
+  return result?.error ?? null;
 }
 
 export function AddPieceForm({ dropId }: { dropId: number }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const { drafts, add, remove, clear } = useDraftPhotos();
+  const { drafts, preparing, add, remove, clear } = useDraftPhotos();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof readPiece> | null>(null);
@@ -183,9 +192,11 @@ export function AddPieceForm({ dropId }: { dropId: number }) {
   return (
     <form
       ref={formRef}
+      autoComplete="off"
       className="grid gap-3 rounded-[24px] border border-dashed border-black/15 bg-white p-5"
       onSubmit={async (event) => {
         event.preventDefault();
+        if (preparing) return;
         const form = event.currentTarget;
         setPending(true);
         try {
@@ -212,12 +223,13 @@ export function AddPieceForm({ dropId }: { dropId: number }) {
         }
       }}
     >
+      <BlockCredentialFill />
       <input type="hidden" name="dropId" value={dropId} />
       <p className="text-xs uppercase tracking-[0.14em] text-shop-accent">Adicionar peça</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 sm:col-span-2">
           <span className="text-sm">Nome</span>
-          <input name="name" required className={field} placeholder="Vestido midi floral" />
+          <input name="name" required autoComplete="off" className={field} placeholder="Vestido midi floral" />
         </label>
         <label className="space-y-1">
           <span className="text-sm">Preço</span>
@@ -248,10 +260,10 @@ export function AddPieceForm({ dropId }: { dropId: number }) {
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || preparing}
           className="h-11 rounded-full bg-shop-ink px-5 text-white disabled:opacity-60"
         >
-          {pending ? "Salvando…" : "Salvar peça"}
+          {preparing ? "Preparando fotos…" : pending ? "Salvando…" : "Salvar peça"}
         </button>
         <button
           type="button"
@@ -277,7 +289,7 @@ export function AddPieceForm({ dropId }: { dropId: number }) {
 export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece }) {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  const { drafts, add, remove, clear } = useDraftPhotos();
+  const { drafts, preparing, add, remove, clear } = useDraftPhotos();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof readPiece> | null>(null);
@@ -300,9 +312,11 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
   return (
     <form
       ref={formRef}
+      autoComplete="off"
       className="grid gap-3"
       onSubmit={async (event) => {
         event.preventDefault();
+        if (preparing) return;
         setPending(true);
         try {
           const result = await savePiece(new FormData(event.currentTarget));
@@ -325,12 +339,13 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
         }
       }}
     >
+      <BlockCredentialFill />
       <input type="hidden" name="dropId" value={dropId} />
       <input type="hidden" name="pieceId" value={piece.id} />
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 sm:col-span-2">
           <span className="text-sm">Nome</span>
-          <input name="name" required defaultValue={piece.name} className={field} />
+          <input name="name" required autoComplete="off" defaultValue={piece.name} className={field} />
         </label>
         <label className="space-y-1">
           <span className="text-sm">Preço</span>
@@ -361,10 +376,11 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
       {savedPhotos.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {savedPhotos.map((photo) => (
-            <img
+            <PhotoImg
               key={photo.src}
               src={photo.src}
               alt={photo.alt}
+              width={240}
               className="h-24 w-24 rounded-xl object-cover"
             />
           ))}
@@ -374,10 +390,10 @@ export function PieceEditor({ dropId, piece }: { dropId: number; piece: Piece })
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || preparing}
           className="h-10 rounded-full bg-shop-ink px-4 text-sm text-white disabled:opacity-60"
         >
-          {pending ? "Salvando…" : "Salvar"}
+          {preparing ? "Preparando fotos…" : pending ? "Salvando…" : "Salvar"}
         </button>
         <button
           type="button"

@@ -5,8 +5,7 @@ import { getShop } from "@/lib/shop";
 export const dynamic = "force-dynamic";
 
 export default async function PainelLayout({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
-  const shop = await getShop();
+  const [, shop] = await Promise.all([requireAdmin(), getShop()]);
   return (
     <div className="min-h-screen">
       <AdminNav logoUrl={shop.logoUrl} />

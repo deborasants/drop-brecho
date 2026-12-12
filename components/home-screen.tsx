@@ -63,29 +63,31 @@ export function HomeScreen({
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-8 text-shop-ink">
-      <ShopLogo src={logoUrl} className="mb-8 h-14 w-auto max-w-[12rem] object-contain" />
-      <section className="rounded-[28px] border border-black/10 bg-white p-5 shadow-sm">
-        <p className="text-xs uppercase tracking-[0.16em] text-shop-accent">Próximo drop</p>
-        <h2 className="mt-2 font-serif text-3xl capitalize">
-          {drop ? formatWhen(drop.scheduledFor) : "Data a definir"}
-        </h2>
-        <p className="mt-2 text-shop-muted">{drop?.title}</p>
-        {drop ? (
-          <a
-            href={drop.whatsappGroupUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex text-sm underline underline-offset-4"
-          >
-            Entrar no grupo do WhatsApp
-          </a>
-        ) : null}
-      </section>
+    <main className="fixed inset-0 flex items-center justify-center overflow-hidden px-5">
+      <div className="w-full max-w-lg text-shop-ink">
+        <ShopLogo src={logoUrl} className="mb-8 h-20 w-auto max-w-[12rem] object-contain" />
+        <section className="rounded-[28px] border border-black/10 bg-white p-5 shadow-sm">
+          <p className="text-xs uppercase tracking-[0.16em] text-shop-accent">Próximo drop</p>
+          <h2 className="mt-2 font-serif text-3xl capitalize">
+            {drop ? formatWhen(drop.scheduledFor) : "Data a definir"}
+          </h2>
+          <p className="mt-2 text-shop-muted">{drop?.title}</p>
+          {drop?.whatsappGroupUrl ? (
+            <a
+              href={drop.whatsappGroupUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-full bg-shop-ink px-5 text-sm text-white"
+            >
+              Grupo do WhatsApp
+            </a>
+          ) : null}
+        </section>
 
-      <Link href="/admin" className="mt-6 block text-center text-sm text-shop-muted underline">
-        Área da loja
-      </Link>
+        <Link href="/admin" className="mt-6 block text-center text-sm text-shop-muted underline">
+          Área da loja
+        </Link>
+      </div>
     </main>
   );
 }

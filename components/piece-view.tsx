@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PieceArt } from "@/components/piece-art";
 import { formatBRL } from "@/lib/format";
 
@@ -15,6 +15,7 @@ export function PieceView({
   photos,
   mockPosition,
   photoOnly = false,
+  controls,
 }: {
   name: string;
   price: number;
@@ -24,6 +25,7 @@ export function PieceView({
   photos: PieceViewPhoto[];
   mockPosition?: number;
   photoOnly?: boolean;
+  controls?: ReactNode;
 }) {
   const real = photos.filter((photo) => photo.src);
   const photoCount = real.length > 0 ? real.length : mockPosition ? 2 : 0;
@@ -74,6 +76,11 @@ export function PieceView({
               src={real[current - 1]?.src}
             />
           )}
+          {controls ? (
+            <div className="pointer-events-none absolute inset-x-2 top-1/2 z-10 flex -translate-y-1/2 items-center justify-between">
+              {controls}
+            </div>
+          ) : null}
           {photoOnly && photoCount > 1 ? (
             <div className="absolute inset-x-0 bottom-3 flex justify-center gap-2">
               {Array.from({ length: photoCount }, (_, index) => (

@@ -6,7 +6,7 @@ import { AdminPageHeader } from "@/components/admin-page-header";
 import { cardIsClosed } from "@/lib/attendance";
 import { loadAttendanceBoard } from "@/lib/attendance-data";
 import { formatBRL } from "@/lib/format";
-import { getDropById } from "@/lib/drop-data";
+import { getDropSummary } from "@/lib/drop-data";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export default async function AttendanceQueuePage({
   const dropId = Number(raw);
   if (!Number.isFinite(dropId) || dropId <= 0) notFound();
 
-  const drop = await getDropById(dropId);
+  const drop = await getDropSummary(dropId);
   if (!drop) {
     return (
       <div className="space-y-4">
