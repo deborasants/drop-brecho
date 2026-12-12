@@ -35,7 +35,7 @@ export function ShopForm({ shop }: { shop: Shop }) {
       >
         <div className="space-y-3">
           <p className="text-sm font-medium">Logo</p>
-          <ShopLogo src={logoPreview} className="h-16 w-auto max-w-[12rem] object-contain" />
+          <ShopLogo src={logoPreview} className="h-24 w-auto max-w-[14rem] object-contain" />
           <input
             name="logo"
             type="file"

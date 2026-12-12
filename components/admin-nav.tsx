@@ -15,9 +15,8 @@ export function AdminNav({ logoUrl }: { logoUrl: string | null }) {
   return (
     <header className="border-b border-black/10">
       <div className="mx-auto flex max-w-5xl items-center gap-4 px-5 py-4">
-        <Link href="/admin" className="flex min-w-0 items-center gap-3 font-serif text-2xl text-shop-ink">
-          <ShopLogo src={logoUrl} className="h-9 w-auto max-w-[7rem] object-contain" />
-          Loja
+        <Link href="/admin" className="flex h-16 w-[7rem] items-center justify-center overflow-hidden">
+          <ShopLogo src={logoUrl} className="h-[9.2rem] w-auto max-w-none object-contain" />
         </Link>
         <DropdownMenu>
           <DropdownMenuTrigger

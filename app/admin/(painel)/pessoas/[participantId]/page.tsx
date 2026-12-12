@@ -32,7 +32,7 @@ export default async function PersonHistoryPage({
     <div className="space-y-8">
       <div className="space-y-2">
         <Link href="/admin/pessoas" className="text-sm text-shop-muted underline underline-offset-4">
-          ← Pessoas
+          ← Desistentes
         </Link>
         <AdminPageHeader title={history.name} description={formatWhatsapp(history.whatsapp)} />
       </div>

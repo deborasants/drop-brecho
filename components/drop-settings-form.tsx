@@ -2,10 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { saveDrop, startDrop } from "@/app/actions";
+import { saveDrop } from "@/app/actions";
 import { ClaimModeField } from "@/components/claim-mode-field";
 import { BlockCredentialFill } from "@/components/block-credential-fill";
-import { DeleteDropButton } from "@/components/delete-drop-button";
 import type { ActiveDrop } from "@/lib/drop-data";
 
 function localInput(iso: string) {
@@ -105,32 +104,13 @@ export function DropSettingsForm({ drop }: { drop: ActiveDrop }) {
       </label>
       {error ? <p className="text-sm text-shop-accent">{error}</p> : null}
       {saved ? <p className="text-sm text-[#3d5c45]">Salvo.</p> : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="submit"
-          disabled={pending}
-          className="h-11 rounded-full bg-shop-ink px-5 text-white disabled:opacity-60"
-        >
-          Salvar
-        </button>
-        <DeleteDropButton dropId={drop.id} />
-        {drop.status === "scheduled" ? (
-          <button
-            type="button"
-            disabled={pending}
-            className="h-11 rounded-full bg-shop-accent px-5 text-white disabled:opacity-60"
-            onClick={async () => {
-              setPending(true);
-              const result = await startDrop(drop.id);
-              setPending(false);
-              if (result?.error) setError(result.error);
-              else router.refresh();
-            }}
-          >
-            Começar drop
-          </button>
-        ) : null}
-      </div>
+      <button
+        type="submit"
+        disabled={pending}
+        className="h-11 w-fit rounded-full bg-shop-ink px-5 text-white disabled:opacity-60"
+      >
+        Salvar
+      </button>
     </form>
   );
 }

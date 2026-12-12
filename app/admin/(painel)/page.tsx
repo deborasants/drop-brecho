@@ -9,7 +9,7 @@ export default async function AdminHome() {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <AdminPageHeader title="Drop" description="Crie um drop e abra as roupas de cada um." />
+        <AdminPageHeader title="Drops" description="Crie um drop e abra as roupas de cada um." />
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/novo"
@@ -21,7 +21,7 @@ export default async function AdminHome() {
             href="/admin/pessoas"
             className="inline-flex h-11 items-center rounded-full border border-black/10 px-5"
           >
-            Pessoas
+            Desistentes
           </Link>
         </div>
       </div>

@@ -1,8 +1,13 @@
-import Link from "next/link";
 import { AdminCard } from "@/components/admin-card";
-import { StartDropButton } from "@/components/start-drop-button";
-import { dropStatusLabel, type DropSummary } from "@/lib/drop-data";
+import { DropListActions } from "@/components/drop-list-actions";
+import { dropStatusLabel, type DropStatus, type DropSummary } from "@/lib/drop-data";
 import { formatWhen } from "@/lib/format";
+
+const statusTone: Record<DropStatus, string> = {
+  scheduled: "bg-[#f8ecd4] text-[#8a5a12]",
+  live: "bg-[#e3f3e6] text-[#1f7a45]",
+  ended: "bg-[#efeae4] text-[#6f675f]",
+};
 
 export function AdminDropList({
   drops,
@@ -16,7 +21,7 @@ export function AdminDropList({
   }
 
   const columns =
-    "sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.45fr)_8.5rem_16rem] sm:items-center sm:gap-x-3";
+    "sm:grid sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.45fr)_8.5rem_3rem] sm:items-center sm:gap-x-3";
 
   return (
     <AdminCard className="overflow-hidden p-0">
@@ -36,16 +41,12 @@ export function AdminDropList({
           >
             <p className="font-medium text-shop-ink">{drop.title}</p>
             <p className="text-sm capitalize text-shop-muted">{formatWhen(drop.scheduledFor)}</p>
-            <p className="text-sm text-shop-accent">{dropStatusLabel(drop.status)}</p>
-            <div className="flex items-center justify-end gap-2">
-              {drop.status === "scheduled" ? <StartDropButton dropId={drop.id} /> : null}
-              <Link
-                href={drop.status === "ended" ? `/admin/fila/${drop.id}` : hrefFor(drop.id)}
-                className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-full bg-shop-ink px-4 text-sm text-white"
-              >
-                {drop.status === "ended" ? "Fila de atendimento" : "Editar"}
-              </Link>
-            </div>
+            <p>
+              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-sm ${statusTone[drop.status]}`}>
+                {dropStatusLabel(drop.status)}
+              </span>
+            </p>
+            <DropListActions dropId={drop.id} status={drop.status} href={hrefFor(drop.id)} />
           </li>
         ))}
       </ul>
