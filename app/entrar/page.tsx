@@ -14,7 +14,7 @@ export default async function EntrarPage() {
     <LojaShell dropId={drop?.id}>
       <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col px-5 py-8">
         <div className="flex justify-center">
-          <ShopLogo src={shop?.logoUrl ?? null} className="h-36 w-auto max-w-[18rem] object-contain" />
+          <ShopLogo src={shop?.logoUrl ?? null} className="h-32 w-auto max-w-[16rem] object-contain" />
         </div>
         <div className="mt-8">
           <h1 className="font-serif text-5xl">Sua entrada</h1>
