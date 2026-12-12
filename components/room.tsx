@@ -326,7 +326,7 @@ function Live({
     <main className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-6 pb-10 text-shop-ink lg:hidden">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <ShopLogo src={logoUrl} className="mb-3 h-24 w-auto max-w-[14rem] object-contain" />
+          <ShopLogo src={logoUrl} className="mb-3 h-20 w-auto max-w-[12rem] object-contain" />
           <p className="text-xs uppercase tracking-[0.18em] text-shop-accent">
             {drop.status === "live" ? "Ao vivo" : "Encerrada"} · peça {drop.currentPosition} de{" "}
             {drop.pieces.length}
@@ -733,7 +733,7 @@ function Stage({
   return (
     <main className="mx-auto flex w-full max-w-lg flex-col px-5 py-8">
       <div className="flex justify-center">
-        <ShopLogo src={logoUrl ?? null} className="h-36 w-auto max-w-[18rem] object-contain" />
+        <ShopLogo src={logoUrl ?? null} className="h-32 w-auto max-w-[16rem] object-contain" />
       </div>
       <div className="mt-8 flex flex-col gap-4">
         <p className="text-shop-muted">{title}</p>

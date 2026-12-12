@@ -46,7 +46,7 @@ export function HomeScreen({
   if (open) {
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-5 py-8 text-shop-ink">
-        <ShopLogo src={logoUrl} className="mb-8 h-24 w-auto max-w-[16rem] object-contain" />
+        <ShopLogo src={logoUrl} className="mb-8 h-20 w-auto max-w-[14rem] object-contain" />
         <p className="text-xs uppercase tracking-[0.16em] text-shop-accent">Venda ao vivo</p>
         <h1 className="mt-3 font-serif text-5xl">Sua entrada</h1>
         <p className="mt-3 text-shop-muted">
@@ -65,7 +65,7 @@ export function HomeScreen({
   return (
     <main className="mx-auto flex w-full max-w-lg flex-col px-5 py-8">
       <div className="flex justify-center">
-        <ShopLogo src={logoUrl} className="h-36 w-auto max-w-[18rem] object-contain" />
+        <ShopLogo src={logoUrl} className="h-32 w-auto max-w-[16rem] object-contain" />
       </div>
       <div className="mt-8 text-shop-ink">
         <section className="rounded-[28px] border border-black/10 bg-white p-5 shadow-sm">

@@ -16,7 +16,7 @@ export default async function AdminLoginPage({
     <main className="fixed inset-0 flex items-center justify-center overflow-hidden px-5">
       <div className="w-full max-w-md">
       <Link href="/" className="inline-block">
-        <ShopLogo src={shop.logoUrl} className="h-28 w-auto max-w-[16rem] object-contain" />
+        <ShopLogo src={shop.logoUrl} className="h-24 w-auto max-w-[14rem] object-contain" />
       </Link>
       <h1 className="mt-8 font-serif text-5xl">Área da loja</h1>
       <p className="mt-3 text-shop-muted">Entre com o e-mail e a senha da loja.</p>

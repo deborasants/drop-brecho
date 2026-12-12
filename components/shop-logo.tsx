@@ -2,7 +2,7 @@ const DEFAULT_LOGO = "/brand/drop-brecho-logo.jpg";
 
 export function ShopLogo({
   src,
-  className = "h-24 w-auto max-w-[14rem] object-contain",
+  className = "h-20 w-auto max-w-[12rem] object-contain",
 }: {
   src: string | null;
   className?: string;
