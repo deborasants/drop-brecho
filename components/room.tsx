@@ -200,7 +200,7 @@ function CountdownScreen({
   hint: string;
 }) {
   return (
-    <Stage title={title} logoUrl={logoUrl}>
+    <Stage title={title} logoUrl={logoUrl} compactLogo>
       <p className="text-sm uppercase tracking-[0.2em] text-shop-accent">Começa em</p>
       <RemainingClock target={target} serverNow={serverNow} hero />
       <p className="text-shop-muted">{hint}</p>
@@ -232,7 +232,7 @@ function Waiting({ drop, logoUrl }: { drop: ActiveDrop; logoUrl: string | null }
 
 function Ended({ drop, logoUrl }: { drop: ActiveDrop; logoUrl: string | null }) {
   return (
-    <Stage title={drop.title} logoUrl={logoUrl}>
+    <Stage title={drop.title} logoUrl={logoUrl} compactLogo>
       <p className="text-sm uppercase tracking-[0.2em] text-shop-accent">Encerrado</p>
       <h2 className="font-serif text-5xl">O drop acabou</h2>
       <p className="text-shop-muted">
@@ -457,17 +457,8 @@ function Live({
     </main>
 
     <main className="mx-auto hidden w-full max-w-6xl px-8 py-8 text-shop-ink lg:block">
-      <header className="mb-8 flex flex-col items-center gap-4 text-center">
+      <header className="mb-8 flex justify-center">
         <ShopLogo src={logoUrl} className="h-20 w-auto max-w-[12rem] object-contain" />
-        <div>
-          <h1 className="font-serif text-5xl leading-none">{drop.title}</h1>
-          <p className="mt-2 text-shop-muted">
-            Uma peça por vez.{" "}
-            {drop.claimMode === "button"
-              ? "Aperte Quero — a primeira leva."
-              : "A palavra-chave abre a disputa."}
-          </p>
-        </div>
       </header>
 
       <div className="grid grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)_18.5rem] items-start gap-x-6 gap-y-3">
@@ -494,7 +485,7 @@ function Live({
               <p className="font-serif text-4xl">—</p>
             )}
           </div>
-          <h2 className="mt-6 font-serif text-4xl leading-tight">{piece.name}</h2>
+          <h2 className="mt-6 font-serif text-2xl leading-tight">{piece.name}</h2>
           <p className="mt-3 text-xl">{formatBRL(piece.price)}</p>
           {description ? <p className="mt-4 text-sm leading-relaxed text-shop-muted">{description}</p> : null}
 
@@ -622,7 +613,7 @@ function Live({
                         {entry.displayName}
                         {entry.mine ? " (você)" : ""}
                       </span>
-                      <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-xs">1ª</span>
+                      <span className="shrink-0 text-xs tabular-nums">{formatClock(entry.joinedAt)}</span>
                     </li>
                   );
                 }
@@ -675,7 +666,7 @@ function QueueList({ queue }: { queue: QueueCard[] }) {
                     {entry.displayName}
                     {entry.mine ? " (você)" : ""}
                   </span>
-                  <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-xs">1ª</span>
+                  <span className="shrink-0 text-xs tabular-nums">{formatClock(entry.joinedAt)}</span>
                 </li>
               );
             }
@@ -709,17 +700,23 @@ function Stage({
   title,
   logoUrl,
   children,
+  compactLogo = false,
 }: {
   title: string;
   logoUrl?: string | null;
   children: React.ReactNode;
+  compactLogo?: boolean;
 }) {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-lg flex-col px-5 py-8 lg:max-w-xl">
       <div className="flex justify-center">
         <ShopLogo
           src={logoUrl ?? null}
-          className="h-32 w-auto max-w-[16rem] object-contain lg:h-24 lg:max-w-[12rem]"
+          className={
+            compactLogo
+              ? "h-20 w-auto max-w-[10rem] object-contain lg:h-24 lg:max-w-[12rem]"
+              : "h-32 w-auto max-w-[16rem] object-contain lg:h-24 lg:max-w-[12rem]"
+          }
         />
       </div>
       <div className="flex w-full flex-col items-center gap-4 pt-16 text-center lg:pt-32">
